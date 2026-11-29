@@ -48,3 +48,6 @@ livrables-prives/
 !site/public/**/*.pdf
 dist-client/
 dist-ssr/
+
+# Calendrier éditorial réseaux sociaux (jamais sur le dépôt public)
+publications/
