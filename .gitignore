@@ -48,3 +48,6 @@ livrables-prives/
 !site/public/**/*.pdf
 dist-client/
 dist-ssr/
+
+# Livrables de formation retrouvés (dépôt public : ne pas publier)
+Progression_MEM_FORMAOU/
