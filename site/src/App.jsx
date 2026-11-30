@@ -12,6 +12,7 @@ import {
   useTransform,
 } from 'framer-motion'
 import {
+  MessageSquareQuote,
   Accessibility,
   ArrowDown,
   ArrowRight,
@@ -53,6 +54,7 @@ import Qualiopi, { Lecteur } from './qualiopi.jsx'
 import { DOCS_GOUVERNANCE } from './gouvernance-docs.js'
 import { slugFormation } from './liens.js'
 import Studio from './studio.jsx'
+import Avis from './avis.jsx'
 import { useIntroTerminee } from './intro.jsx'
 import DEROULES from './deroules.json'
 
@@ -65,6 +67,7 @@ const SECTIONS = [
   { id: 'qualiopi', label: 'Qualiopi', Icone: BadgeCheck, info: 'Nos engagements et nos indicateurs' },
   { id: 'studio', label: 'Logiciels', Icone: LayoutDashboard, info: 'YEBA Studio : Qualiopi, BPF, CARBURANT' },
   { id: 'financement', label: 'Financement', Icone: Wallet, info: 'OPCO, plan de développement, France Travail' },
+  { id: 'avis', label: 'Avis', Icone: MessageSquareQuote, info: 'Avis vérifiés de personnes formées' },
   { id: 'contact', label: 'Contact', Icone: Mail, info: 'Téléphone, courriel ou rappel' },
 ]
 
@@ -153,6 +156,7 @@ export default function App() {
         <Qualiopi />
         <Studio />
         <Resultats />
+        <Avis />
         <APropos />
         <Reunion />
         <Pratique />

@@ -23,7 +23,9 @@ const dec = new TextDecoder()
 
 let clePublique
 async function cle() {
-  clePublique ||= crypto.subtle.importKey('raw', b64u.vers(CLE.publique), { name: 'Ed25519' }, false, ['verify'])
+  // Clé de TEST : seulement dans Node, seulement si NODE_ENV=test (tests automatiques du serveur). Jamais dans le navigateur.
+  const test = typeof process !== 'undefined' && process.env?.NODE_ENV === 'test' ? process.env.LICENCE_CLE_PUBLIQUE_TEST : ''
+  clePublique ||= crypto.subtle.importKey('raw', b64u.vers(test || CLE.publique), { name: 'Ed25519' }, false, ['verify'])
   return clePublique
 }
 

@@ -33,7 +33,7 @@ export default function Reglages({ donnees, remplacer, verrouiller, demo }) {
   }
   async function pin(e) {
     e.preventDefault()
-    if (!/^\d{8,12}$/.test(nouveau)) return dire(false, 'Le nouveau code doit contenir 8 à 12 chiffres.')
+    if (nouveau.length < 12 || nouveau.length > 128 || new Set(nouveau).size < 4) return dire(false, 'Le nouveau code doit contenir au moins 12 caractères (chiffres, lettres ou une phrase).')
     try {
       const { brut } = await ouvrirCoffre(ancien)
       await changerPin(brut, nouveau)
@@ -82,8 +82,8 @@ export default function Reglages({ donnees, remplacer, verrouiller, demo }) {
           <section className="carte">
             <h2><KeyRound size={20} aria-hidden="true" /> Code personnel</h2>
             <form onSubmit={pin}>
-              <label className="champ" htmlFor="pin-a"><span>Code actuel</span><input id="pin-a" type="password" inputMode="numeric" value={ancien} onChange={(e) => setAncien(e.target.value.replace(/\D/g, ''))} maxLength={12} autoComplete="current-password" /></label>
-              <label className="champ" htmlFor="pin-n2"><span>Nouveau code</span><input id="pin-n2" type="password" inputMode="numeric" value={nouveau} onChange={(e) => setNouveau(e.target.value.replace(/\D/g, ''))} maxLength={12} autoComplete="new-password" /></label>
+              <label className="champ" htmlFor="pin-a"><span>Code actuel</span><input id="pin-a" type="password" value={ancien} onChange={(e) => setAncien(e.target.value)} maxLength={128} autoComplete="current-password" /></label>
+              <label className="champ" htmlFor="pin-n2"><span>Nouveau code</span><input id="pin-n2" type="password" value={nouveau} onChange={(e) => setNouveau(e.target.value)} maxLength={128} autoComplete="new-password" /></label>
               <button className="bouton">Changer le code</button>
             </form>
           </section>

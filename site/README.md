@@ -67,7 +67,7 @@ npm run espace:apercu   # fichier HTML autonome de démonstration (données fict
 ## YEBA Studio (logiciels vendus aux organismes de formation)
 
 - Code : `site/espace/` (même application que l'Espace YEBA interne). Publication : `npm run build:tout` → le site dans `dist/`, le logiciel dans `dist/studio/`.
-- Modes : **démo** (fictive), **espace client** (données chiffrées AES-256 sur le PC, code personnel 8 à 12 chiffres + clé de secours), **interne** (Airtable, seulement sur votre poste avec `npm run espace`).
+- Modes : **démo** (fictive), **espace client** (données chiffrées AES-256 sur le PC, code personnel de 12 caractères minimum + clé de secours), **interne** (Airtable, seulement sur votre poste avec `npm run espace`).
 - Licences : signées Ed25519, liées au code poste, vérifiées hors ligne. `npm run licence -- cles` (une seule fois, sur VOTRE poste), puis `npm run licence -- emettre …`.
 - Paiement et IA : `serveur/` (voir serveur/README.md). Sans serveur : commande par e-mail + lien de paiement Mollie.
 - Prix : `site/espace/src/licence.js` (OFFRES) — c'est la seule source ; le site, IFA et le serveur la lisent.

@@ -6,7 +6,10 @@ import { changerPin, creerCoffre, etatCoffre, ouvrirCoffre, stockageEphemere } f
 import { donneesVides } from './modele.js'
 import { telecharger } from './ui.jsx'
 
-const PIN = /^\d{8,12}$/
+// Code personnel : 12 caractères minimum (chiffres, lettres ou phrase). Un code de 8 chiffres se retrouve en
+// quelques heures sur une carte graphique si quelqu'un copie le disque ; 12 caractères repoussent cela à des années.
+// Les espaces déjà créés avec un ancien code de 8 chiffres s'ouvrent toujours (seule la création est concernée).
+const PIN = { test: (t) => typeof t === 'string' && t.length >= 12 && t.length <= 128 && new Set(t).size >= 4 }
 
 export default function Verrou({ onDemo, onOuvert, poste }) {
   const [etat, setEtat] = useState(null) // nouveau | verrouille
@@ -26,7 +29,7 @@ export default function Verrou({ onDemo, onOuvert, poste }) {
 
   async function creer(e) {
     e.preventDefault()
-    if (!PIN.test(pin)) return setErreur('Le code personnel doit contenir 8 à 12 chiffres.')
+    if (!PIN.test(pin)) return setErreur('Le code personnel doit contenir au moins 12 caractères (chiffres, lettres ou une phrase), pas toujours le même caractère.')
     if (pin !== pin2) return setErreur('Les deux codes ne correspondent pas.')
     setAttente(true)
     const { cle, secours: s } = await creerCoffre(pin, donneesVides())
@@ -57,7 +60,7 @@ export default function Verrou({ onDemo, onOuvert, poste }) {
 
   async function recuperer(e) {
     e.preventDefault()
-    if (!PIN.test(pin)) return setErreur('Choisissez un nouveau code de 8 à 12 chiffres.')
+    if (!PIN.test(pin)) return setErreur('Choisissez un nouveau code d’au moins 12 caractères (chiffres, lettres ou une phrase).')
     setAttente(true)
     try {
       const { cle, brut } = await ouvrirCoffre(secours, true)
@@ -79,7 +82,7 @@ export default function Verrou({ onDemo, onOuvert, poste }) {
   const champPin = (valeur, set, libelle, id, auto = 'off') => (
     <label className="champ" htmlFor={id}>
       <span>{libelle}</span>
-      <input id={id} type="password" inputMode="numeric" autoComplete={auto} pattern="\d*" maxLength={12} value={valeur} onChange={(e) => set(e.target.value.replace(/\D/g, ''))} required />
+      <input id={id} type="password" autoComplete={auto} maxLength={128} value={valeur} onChange={(e) => set(e.target.value)} required />
     </label>
   )
 
@@ -117,7 +120,7 @@ export default function Verrou({ onDemo, onOuvert, poste }) {
         carte(
           <form onSubmit={creer}>
             <h2><ShieldCheck aria-hidden="true" /> Créer votre espace</h2>
-            <p className="note">Choisissez un code personnel de 8 à 12 chiffres. Il chiffre vos données : sans lui, personne ne peut les lire.</p>
+            <p className="note">Choisissez un code personnel d’au moins 12 caractères : chiffres, lettres ou une courte phrase. Il chiffre vos données : sans lui, personne ne peut les lire.</p>
             {champPin(pin, setPin, 'Code personnel', 'pin', 'new-password')}
             {champPin(pin2, setPin2, 'Confirmez le code', 'pin2', 'new-password')}
             <div className="ligne-actions">

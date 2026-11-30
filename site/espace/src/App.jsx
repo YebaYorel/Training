@@ -135,7 +135,17 @@ export default function App() {
     const d = await charger(k)
     let e = await lire('essai')
     if (!e && nouveau) await ecrire('essai', (e = { debut: new Date().toISOString() }))
-    const jours = e ? Math.max(0, ESSAI_JOURS - Math.floor((Date.now() - new Date(e.debut)) / 86400000)) : 0
+    // Anti-fraude de l'essai : une date de début dans le futur, illisible, ou une horloge reculée
+    // (date du jour antérieure à la dernière date vue) ferment l'essai au lieu de le prolonger.
+    const maintenant = Date.now()
+    const vue = Number(await lire('vu-le')) || 0
+    if (maintenant > vue) await ecrire('vu-le', maintenant)
+    const debut = e ? new Date(e.debut).getTime() : NaN
+    const horlogeReculee = vue - maintenant > 86400000
+    const jours =
+      e && Number.isFinite(debut) && debut <= maintenant + 60000 && !horlogeReculee
+        ? Math.max(0, Math.min(ESSAI_JOURS, ESSAI_JOURS - Math.floor((maintenant - debut) / 86400000)))
+        : 0
     setEssai(e ? { ...e, jours } : null)
     await chargerLicences(poste || (await codePoste()))
     setDonnees(d)
