@@ -25,7 +25,8 @@
     "chrome-devtools",
     "powerpoint",
     "perplexity",
-    "composio"
+    "composio",
+    "markitdown"
   ],
   "disabledMcpjsonServers": [
     "google-ads",

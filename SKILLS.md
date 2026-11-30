@@ -89,6 +89,7 @@ dans `.claude/vendor-cache/`, ignoré par Git, via `scripts/lanceur_depot.py`) :
 | `composio` | actif | US ; connexion OAuth au premier usage ; confirmation requise pour chaque action |
 | `google-ads` | **désactivé** jusqu'aux identifiants | officiel Google, 0.0.5 ; confirmation requise pour chaque action |
 | `meta-ads` | **désactivé** jusqu'aux identifiants | @mikusnuz/meta-ads-mcp 1.6.1 ; confirmation requise |
+| `markitdown` | actif, testé (2026-11-30) | microsoft/markitdown, MIT ; markitdown-mcp 0.0.1a8 + markitdown 0.1.9 figés. PDF, Word, Excel, PowerPoint, HTML, images → Markdown **en local**. ⚠️ **Audio : transcrit par l'API vocale Google (hors UE) → jamais d'enregistrement de stagiaire ou de client.** URL YouTube : récupère la transcription chez YouTube. Greffons tiers désactivés. 1er lancement : ~100 Mo téléchargés |
 
 ## 4. Écarté
 

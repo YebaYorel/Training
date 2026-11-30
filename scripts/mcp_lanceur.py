@@ -1,6 +1,6 @@
 """Lanceur unique des serveurs MCP tiers (versions FIGÉES, compatible cloud et PC).
 
-  python scripts/mcp_lanceur.py chrome-devtools | powerpoint | google-ads | meta-ads
+  python scripts/mcp_lanceur.py chrome-devtools | powerpoint | google-ads | meta-ads | markitdown
 
 Pourquoi un lanceur :
 - figer chaque version (une mise à jour amont ne s'exécute pas sans relecture) ;
@@ -20,6 +20,7 @@ VERSIONS = {
     "powerpoint": "2.0.7",         # PyPI office-powerpoint-mcp-server, 2025-12-31
     "google-ads": "0.0.5",         # PyPI google-ads-mcp (officiel Google), 2026-10-09
     "meta-ads": "1.6.1",           # npm @mikusnuz/meta-ads-mcp, 2026-10-19
+    "markitdown": "0.0.1a8",       # PyPI markitdown-mcp (Microsoft, MIT), 2026-10-21 -> markitdown 0.1.9
 }
 
 
@@ -51,6 +52,15 @@ def commande(nom):
         return [outil("uvx", "uvx.exe"), "--from", f"google-ads-mcp=={v}", "google-ads-mcp"]
     if nom == "meta-ads":
         return [outil("npx", "npx.cmd"), "-y", f"@mikusnuz/meta-ads-mcp@{v}"]
+    if nom == "markitdown":
+        # PDF, Word, Excel, PowerPoint, HTML, images... -> Markdown, en LOCAL.
+        # Bibliotheque figee aussi (markitdown==0.1.9) ; greffons tiers desactives.
+        # ATTENTION RGPD : un fichier AUDIO est transcrit par l'API vocale de Google (hors UE).
+        os.environ["MARKITDOWN_ENABLE_PLUGINS"] = "false"
+        return [outil("uvx", "uvx.exe"), "--from", f"markitdown-mcp=={v}",
+                "--with", "markitdown[all]==0.1.9",
+                # seule preversion autorisee, figee (dependance Azure de markitdown[all], inactive ici)
+                "--with", "azure-ai-contentunderstanding==1.2.0b3", "markitdown-mcp"]
     raise SystemExit(f"Serveur inconnu : {nom} (choix : {', '.join(VERSIONS)})")
 
 

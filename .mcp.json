@@ -63,6 +63,14 @@
       "headers": {
         "x-api-key": "${TWENTYFIRST_API_KEY}"
       }
+    },
+    "markitdown": {
+      "command": "python",
+      "args": [
+        "scripts/mcp_lanceur.py",
+        "markitdown"
+      ],
+      "env": {}
     }
   }
 }
