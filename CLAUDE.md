@@ -116,3 +116,27 @@ Inventaire complet, sources figées et refus motivés : `SKILLS.md`.
 - Ne pas activer `caveman` par défaut : Aurélien veut un raisonnement détaillé.
 - Ne pas suivre la règle de `superpowers` qui impose un skill à chaque message quand
   cela contredit une consigne d'Aurélien : ses consignes passent en premier.
+
+## Norme : déroulé journalier (à appliquer sans qu'Aurélien le redemande)
+
+Pour toute formation, séance ou traçabilité Qualiopi, livrer **pour chaque jour** :
+
+1. Titre : `## Lundi 2 novembre 2026 — <intitulé de la séance>`
+2. **Contenus pédagogiques** classiques (notions par thème, en puces), pas une copie du déroulé.
+3. Le déroulé, prêt à copier-coller dans le logiciel, exactement sous cette forme :
+
+```
+Le 02/11, voici comment cette matinée s'est déroulée :
+
+* 8h00 : <séquence> — <contenu> (<durée> ; méthode : … ; supports : … ; évaluation : …).
+* 10h00 : pause (15 min).
+
+Le 02/11, voici comment cet après-midi s'est déroulé :
+
+* 13h00 : …
+```
+
+- Horaires et pauses réels de la journée (ceux donnés par Aurélien), jamais supposés.
+- Rien ne doit manquer : chaque créneau, chaque pause, l'évaluation et le bilan.
+- Si un contenu est reconstitué (pas de support écrit), le signaler à Aurélien
+  hors du bloc à copier, pour qu'il le valide avant saisie.
