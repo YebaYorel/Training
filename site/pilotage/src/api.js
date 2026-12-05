@@ -55,6 +55,9 @@ export const api = {
   analyse: (qid) => appel(`${P}/questionnaires/${qid}/analyse`),
   besoins: (qid) => appel(`${P}/questionnaires/${qid}/besoins`),
   envoyerQuestionnaire: (qid) => appel(`${P}/questionnaires/${qid}/envoyer`, { methode: 'POST', corps: {} }),
+  porte: (id, questionnaire) => appel(`${P}/formations/${id}/porte`, { methode: 'POST', corps: { questionnaire } }),
+  porteGenerale: () => appel(`${P}/porte`),
+  renouvelerPorte: () => appel(`${P}/porte/renouveler`, { methode: 'POST', corps: {} }),
   creerSalle: (questionnaire, mode) => appel(`${P}/salles`, { methode: 'POST', corps: { questionnaire, mode } }),
   commande: (code, action) => appel(`${P}/salles/${code}/commande`, { methode: 'POST', corps: { action } }),
   factures: () => appel(`${P}/factures`),
@@ -104,6 +107,8 @@ export function telecharger({ fichier, nom }) {
 }
 
 /** QR code SVG → image (jamais injecté comme HTML). */
+export const qrPng = (lien, nom = 'qr') => `/api/pilotage/qr.png?t=${encodeURIComponent(lien)}&nom=${encodeURIComponent(nom)}`
+export const qrSvg = (lien) => `/api/pilotage/qr?t=${encodeURIComponent(lien)}`
 export const qrEnImage = (svg) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
 
 export const euros = (n) => (Number(n) || 0).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })

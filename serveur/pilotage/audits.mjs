@@ -14,7 +14,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { inflateRawSync } from 'node:zlib'
 import { enregistrer, lire, lister, modifier, nouvelId, prochainNumero, tracer } from './entrepot.mjs'
-import { analyserAudit, transcrire } from './ia.mjs'
+import { analyserAudit, transcrire, transcriptionDisponible } from './ia.mjs'
 import { preparer, formuleAppel } from './envois.mjs'
 import { aujourdhui } from './qualiopi.mjs'
 
@@ -33,6 +33,8 @@ export async function ajouterSegment(id, numero, octets, type) {
   const a = lire('audit', id)
   if (!a) throw Object.assign(new Error('Audit introuvable.'), { code: 404 })
   if (!/^audio\/(webm|ogg|mp4|mpeg|wav|x-m4a|aac)/.test(type)) throw Object.assign(new Error('Format audio non pris en charge.'), { code: 415 })
+  // Sans service de transcription, on ne stocke pas d'enregistrement qui resterait indéfiniment sur le disque (RGPD)
+  if (!transcriptionDisponible()) throw Object.assign(new Error('Aucun service de transcription configuré : enregistrement refusé. Collez la transcription à la main.'), { code: 503 })
   const dossier = join(DOSSIER(), id)
   mkdirSync(dossier, { recursive: true, mode: 0o700 })
   const chemin = join(dossier, `seg-${String(numero).padStart(3, '0')}`)

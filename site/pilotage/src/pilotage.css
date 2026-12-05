@@ -219,3 +219,9 @@ tr:hover td { background: #fafbfd; }
 .groupe-taches summary .nom { flex: 1; min-width: 160px; }
 .groupe-taches summary svg { color: var(--bleu); }
 @media (prefers-reduced-motion: reduce) { .groupe-taches summary::before { transition: none; } }
+
+/* QR permanent de la formation */
+.porte { display: grid; grid-template-columns: 180px 1fr; gap: 20px; align-items: start; }
+.porte p { margin: 0 0 10px; }
+.qr-moyen { width: 180px; height: 180px; border: 2px solid var(--trait); border-radius: 8px; background: #fff; }
+@media (max-width: 640px) { .porte { grid-template-columns: 1fr; } .qr-moyen { margin: 0 auto; } }

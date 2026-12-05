@@ -24,13 +24,24 @@ export function creerSalle(questionnaireId, mode = 'pilote') {
   while (salles.has(code))
   // Marque blanche (formation pour un autre centre) : aucun logo YEBA sur les téléphones
   const marque = !lire('formation', qst.formation)?.marqueBlanche
-  const s = { code, questionnaire: qst.id, titre: qst.titre, type: qst.type, marque, mode: qst.type === 'quiz' ? mode : 'libre', etat: 'attente', index: -1, participants: new Map(), apprenants: new Set(), formateurs: new Set(), cree: Date.now() }
+  const s = { code, questionnaire: qst.id, formation: qst.formation, titre: qst.titre, type: qst.type, marque, mode: qst.type === 'quiz' ? mode : 'libre', etat: 'attente', index: -1, participants: new Map(), apprenants: new Set(), formateurs: new Set(), cree: Date.now() }
   salles.set(code, s)
   tracer('salle.creee', { code, questionnaire: qst.id, type: qst.type }, 'dirigeant')
   return resume(s)
 }
 
 export const salle = (code) => salles.get(String(code || '').toUpperCase())
+
+/** Salle ouverte la plus récente (d'une formation, ou toutes formations) : cible du QR permanent. */
+export function salleOuverte(formationId = null) {
+  let choix = null
+  for (const s of salles.values()) {
+    if (s.etat === 'fin' || Date.now() - s.cree > DUREE) continue
+    if (formationId && s.formation !== formationId) continue
+    if (!choix || s.cree > choix.cree) choix = s
+  }
+  return choix && { code: choix.code, formation: choix.formation, marque: choix.marque, titre: choix.titre }
+}
 
 function questionPublique(qst, i) {
   const x = qst.questions[i]

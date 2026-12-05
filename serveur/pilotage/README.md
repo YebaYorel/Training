@@ -36,8 +36,8 @@ Hébergement **dans l'UE** obligatoire (données de stagiaires) : VPS OVHcloud (
    Ajouter la ligne `otpauth://…` dans une application d'authentification (Aegis, 2FAS…). **Le code à 6 chiffres
    est obligatoire** à chaque connexion.
 3. Compléter `.env` (modèle : `.env.example`, section Pilotage) : `PILOTAGE_URL=https://pilotage.votre-domaine`,
-   `PROXY_DE_CONFIANCE=1`, `PILOTAGE_APPLI=dist-pilotage`, puis les connecteurs voulus (Mistral, Brevo, agenda,
-   Revolut, Airtable). Un connecteur absent ne bloque rien : la fonction passe en mode manuel.
+   `PROXY_DE_CONFIANCE=1`, `PILOTAGE_APPLI=dist-pilotage`, puis les connecteurs voulus (Claude via `ANTHROPIC_API_KEY`, transcription
+   `WHISPER_URL`, Brevo, agenda, Airtable ; Revolut reste hors du système pour l'instant). Un connecteur absent ne bloque rien : la fonction passe en mode manuel.
 4. Mettre un proxy HTTPS devant (exemple Caddy, certificat automatique) :
    ```
    pilotage.votre-domaine {
@@ -58,6 +58,17 @@ Hébergement **dans l'UE** obligatoire (données de stagiaires) : VPS OVHcloud (
   d'émargement, documents) hors du serveur, chez un stockage UE (OVH Object Storage, Scaleway), chiffré.
   Une sauvegarde qui reste sur le même disque ne protège ni d'une panne ni d'un rançongiciel.
 - Tester une restauration une fois par trimestre (copier une sauvegarde à la place de la base, redémarrer).
+
+## QR codes des questionnaires (ce qui est en place)
+
+| QR | Où le trouver | Ce qu'il ouvre |
+|---|---|---|
+| **QR permanent de la formation** | Formations → la formation → Questionnaires (en haut) → « Image pour PowerPoint » | La salle en direct ouverte pour cette formation, sinon le questionnaire marqué « Via le QR », sinon une page d'attente qui s'ouvre seule. Valable 2 ans, ne change jamais. |
+| **QR général de la salle** | Réglages → « QR général de la salle » | Pareil, toutes formations confondues (modèle PowerPoint YEBA unique). Renouvelable s'il a fuité. |
+| QR d'un questionnaire | Questionnaires → bouton « QR » | Ce questionnaire seul (lien signé 30 j, 90 j pour l'évaluation à froid). |
+| QR d'une salle en direct | « En direct » → écran de projection | Cette salle seulement (code à 6 caractères). |
+
+Insertion dans les supports : `.claude/skills/yeba-powerpoint/scripts/inserer_qr.py` (voir le skill yeba-powerpoint).
 
 ## Au quotidien
 
@@ -104,7 +115,14 @@ un redémarrage du service la remet à zéro. La sécurité « totale » n'exist
   santé : seulement le besoin d'aménagement), avis publiés seulement avec accord et signés « Prénom I. »,
   enregistrements audio supprimés après transcription, consentement obligatoire avant toute transcription.
   À compléter par Aurélien : durées de conservation et registre des traitements.
-- **IA Act** : l'IA (Mistral, hébergée en France) propose — séquençage, transcription, synthèse — et Aurélien
+- **IA : Claude (Anthropic, États-Unis)** — transfert hors UE encadré par les clauses contractuelles types du DPA
+  d'Anthropic (RGPD, chapitre V) : à inscrire au registre des traitements et dans l'information des stagiaires et
+  clients. Avant chaque envoi, le Pilotage retire e-mails, téléphones et noms des stagiaires ; aucune note de quiz,
+  aucune donnée de santé ne part. Mistral (Paris) reste possible à la place (`MISTRAL_API_KEY` sans clé Claude).
+- **Transcription** : whisper.cpp sur le serveur (`WHISPER_URL`, lancer `whisper-server --convert -l fr`) : l'audio
+  ne quitte pas le serveur. Sans service de transcription, l'enregistrement est refusé (pas d'audio qui dort sur le
+  disque) et l'audit se fait à partir de la transcription ou des notes collées.
+- **IA Act** : l'IA propose — séquençage, transcription, synthèse — et Aurélien
   valide. **Les notes de quiz sont calculées sans IA** (comparaison à la bonne réponse) : l'évaluation des acquis
   n'utilise donc pas de système d'IA au sens du règlement (annexe III, point 3, viserait l'évaluation par IA).
   Obligation de maîtrise de l'IA (art. 4) : Aurélien est formé ; mentionner l'usage de l'IA aux stagiaires.

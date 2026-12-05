@@ -193,11 +193,62 @@ function detailFormation(f) {
     personnes,
     controle: Q.controler(f),
     questionnaires: db.lister('questionnaire', (x) => x.formation === f.id).map((x) => ({ id: x.id, type: x.type, titre: x.titre, reponses: db.lister('reponse', (r) => r.questionnaire === x.id).length, lien: `${URL_PUBLIQUE()}/p/?q=${S.signer('q', x.id, x.type === 'froid' ? 90 : 30)}` })),
+    porte: { lien: lienPorteFormation(f), id: f.porte || null, cible: f.porte ? db.lire('questionnaire', f.porte)?.titre || null : null, salle: D.salleOuverte(f.id)?.code || null },
     emargements: db.lister('fichier', (x) => x.formation === f.id && x.categorie === 'emargement').map(({ id, date, demi, empreinte, cree }) => ({ id, date, demi, empreinte, cree })),
     seances: db.lister('seance', (x) => x.formation === f.id),
     factures: db.lister('facture', (x) => x.formation === f.id).map(({ id, numero, statut, ht, echeance, reste }) => ({ id, numero, statut, ht, echeance, reste })),
   }
 }
+
+/* ---------- QR permanents (« portes ») ----------
+   Un QR qui ne change jamais, à coller dans le PowerPoint : il ouvre ce que le formateur a ouvert À CET INSTANT
+   (salle en direct en priorité, sinon le questionnaire désigné), et sinon une page d'attente qui se met à jour seule.
+   • portée « f » : QR d'UNE formation (respecte la marque blanche) ;
+   • portée « g » : QR GÉNÉRAL de l'organisme, réutilisable dans tous les supports YEBA (révocable : version). */
+const DUREE_PORTE = 730 // jours
+const versionPorte = () => db.reglage('porteVersion', 1)
+const lienPorte = (portee, id) => `${URL_PUBLIQUE()}/p/?${portee === 'g' ? 'g' : 'f'}=${S.signer(portee, id, DUREE_PORTE)}`
+// Le lien est figé une fois créé : le même QR peut être collé dans tous les supports (valable 2 ans, renouvelable).
+function lienPorteGenerale() {
+  const v = versionPorte()
+  const memo = db.reglage('porteLien', null)
+  if (memo?.version === v && memo.expire > Date.now() + 30 * 86400000) return memo.lien
+  const lien = lienPorte('g', 'salle-v' + v)
+  db.regler('porteLien', { version: v, lien, expire: Date.now() + DUREE_PORTE * 86400000 })
+  return lien
+}
+function lienPorteFormation(f) {
+  if (f.porteLien?.expire > Date.now() + 30 * 86400000) return f.porteLien.lien
+  const lien = lienPorte('f', f.id)
+  db.modifier('formation', f.id, (x) => { x.porteLien = { lien, expire: Date.now() + DUREE_PORTE * 86400000 } })
+  return lien
+}
+
+function ouvrirPorte(jeton) {
+  let formation = null
+  let qid = null
+  const idF = S.verifierJeton(jeton, 'f')
+  if (idF) {
+    formation = db.lire('formation', idF)
+    if (!formation || formation.statut === 'annulee') throw erreur(404, 'Ce QR code n’est plus actif.')
+    qid = formation.porte || null
+  } else {
+    const idG = S.verifierJeton(jeton, 'g')
+    if (!idG || idG !== 'salle-v' + versionPorte()) throw erreur(404, 'Ce QR code n’est plus actif.')
+    qid = db.reglage('porteGenerale', null)
+  }
+  const s = D.salleOuverte(formation?.id || null)
+  if (s) return { salle: s.code, cle: 'salle:' + s.code, titre: s.titre, marque: s.marque }
+  const qst = qid && db.lire('questionnaire', qid)
+  if (qst?.ouvert) {
+    const fq = db.lire('formation', qst.formation)
+    return { q: S.signer('q', qst.id, qst.type === 'froid' ? 90 : 30), cle: 'q:' + qst.id, titre: qst.titre, marque: !fq?.marqueBlanche }
+  }
+  // Page d'attente : marque YEBA seulement si l'on sait que ce n'est pas une formation en marque blanche
+  return { attente: true, titre: formation ? formation.intitule : null, marque: formation ? !formation.marqueBlanche : false }
+}
+
+const OPTIONS_QR = { margin: 2, errorCorrectionLevel: 'M', color: { dark: '#1B3A6B', light: '#FFFFFF' } }
 
 /* ---------- Routeur ---------- */
 export async function routerPilotage(req, res, url, ip) {
@@ -208,7 +259,10 @@ export async function routerPilotage(req, res, url, ip) {
 
   /* ===== Public : apprenants ===== */
   if (p.startsWith('/p/') && p !== '/p/') {
-    if (!S.limite('pub:' + ip, 600, 3600000)) throw erreur(429, 'Trop de requêtes.')
+    // Une salle de formation partage souvent UNE adresse IP (Wi-Fi) : limites calibrées pour 30 stagiaires.
+    const porte = /^\/p\/api\/porte\//.test(p)
+    if (!S.limite((porte ? 'porte:' : 'pub:') + ip, porte ? 30000 : 4000, 3600000)) throw erreur(429, 'Trop de requêtes.')
+    if ((r = m(/^\/p\/api\/porte\/([^/]+)$/)) && methode === 'GET') return json(res, ouvrirPorte(decodeURIComponent(r[1])))
     if ((r = m(/^\/p\/api\/q\/([^/]+)$/))) {
       const id = S.verifierJeton(decodeURIComponent(r[1]), 'q')
       const qst = id && db.lire('questionnaire', id)
@@ -227,7 +281,7 @@ export async function routerPilotage(req, res, url, ip) {
       }
     }
     if ((r = m(/^\/p\/api\/salle\/([A-Za-z0-9]{6})\/rejoindre$/)) && methode === 'POST') {
-      if (!S.limite('join:' + ip, 20, 600000)) throw erreur(429, 'Trop de tentatives.')
+      if (!S.limite('join:' + ip, 150, 600000)) throw erreur(429, 'Trop de tentatives.') // 887 millions de codes : 150 essais / 10 min ne permettent pas de deviner une salle
       const b = await lireJson(req, 2048)
       return json(res, D.rejoindre(r[1], b.pseudo))
     }
@@ -248,7 +302,7 @@ export async function routerPilotage(req, res, url, ip) {
   const route = p.slice('/api/pilotage'.length)
   if (route === '/connexion' && methode === 'POST') return connexion(req, res, ip)
   if (route === '/etat' && methode === 'GET') {
-    return json(res, { connecte: S.sessionValide(req), deuxFacteurs: !!E.PILOTAGE_TOTP_SECRET, services: { ia: IA.iaDisponible(), brevo: !!(E.BREVO_API_KEY && E.EXPEDITEUR_EMAIL), agenda: !!E.AGENDA_ICS_URL, revolut: !!E.REVOLUT_API_KEY, airtable: !!E.AIRTABLE_TOKEN }, types: Q.TYPES, financements: Q.FINANCEMENTS, modalites: Q.MODALITES })
+    return json(res, { connecte: S.sessionValide(req), deuxFacteurs: !!E.PILOTAGE_TOTP_SECRET, services: { ia: IA.iaDisponible(), fournisseurIa: IA.fournisseur(), transcription: IA.transcriptionDisponible(), brevo: !!(E.BREVO_API_KEY && E.EXPEDITEUR_EMAIL), agenda: !!E.AGENDA_ICS_URL, revolut: !!E.REVOLUT_API_KEY, airtable: !!E.AIRTABLE_TOKEN }, types: Q.TYPES, financements: Q.FINANCEMENTS, modalites: Q.MODALITES })
   }
   exigerDirigeant(req)
   if (route === '/deconnexion' && methode === 'POST') {
@@ -357,7 +411,14 @@ export async function routerPilotage(req, res, url, ip) {
       consentementEnregistrement: b.transcription ? b.consentement === true : null,
     }
     if (b.transcription && b.consentement !== true) throw erreur(400, 'Transcription : l’accord des participants est obligatoire.')
-    if (b.synthetiser && s.transcription && IA.iaDisponible()) s.synthese = await IA.synthetiserSeance(s.transcription, `${f.intitule}, ${b.date} ${s.debut}-${s.fin}`)
+    if (b.synthetiser && s.transcription && IA.iaDisponible()) {
+      // Les noms des stagiaires ne partent pas chez le fournisseur d'IA (minimisation ; transfert hors UE si Claude)
+      const noms = [...new Set([...s.participants.map((x) => x.nom), ...(f.apprenants || []).map((id) => db.lire('personne', id)?.nom)].filter((n) => n && n.length > 2))]
+      const parties = noms.flatMap((n) => [n, ...n.split(/\s+/).filter((m) => m.length > 2)])
+      let texte = s.transcription
+      parties.sort((a, b2) => b2.length - a.length).forEach((n) => { texte = texte.split(n).join('[stagiaire]') })
+      s.synthese = await IA.synthetiserSeance(texte, `${f.intitule}, ${b.date} ${s.debut}-${s.fin}`)
+    }
     const res2 = db.enregistrer('seance', s)
     db.tracer('seance.distance', { formation: f.id, date: b.date, participants: s.participants.length }, 'dirigeant')
     return json(res, res2, 201)
@@ -403,6 +464,29 @@ export async function routerPilotage(req, res, url, ip) {
       }),
     )
     return json(res, { prepares: envois.length, incomplets: envois.filter((e) => e.manque.length).length })
+  }
+  if ((r = m(/^\/api\/pilotage\/formations\/([A-Za-z0-9_-]{3,40})\/porte$/)) && methode === 'POST') {
+    const b = await lireJson(req, 2048)
+    const qid = b.questionnaire ? S.texte(b.questionnaire, 40) : null
+    if (qid && db.lire('questionnaire', qid)?.formation !== r[1]) throw erreur(400, 'Ce questionnaire n’appartient pas à cette formation.')
+    const f = db.modifier('formation', r[1], (x) => { x.porte = qid })
+    if (!f) throw erreur(404, 'Formation introuvable.')
+    db.regler('porteGenerale', qid) // le QR général suit le dernier choix
+    db.tracer('porte.cible', { formation: r[1], questionnaire: qid }, 'dirigeant')
+    return json(res, { ok: true })
+  }
+  if (route === '/porte' && methode === 'GET') return json(res, { lien: lienPorteGenerale(), version: versionPorte(), cible: db.lire('questionnaire', db.reglage('porteGenerale', null) || '')?.titre || null, salle: D.salleOuverte()?.code || null })
+  if (route === '/porte/renouveler' && methode === 'POST') {
+    db.regler('porteVersion', versionPorte() + 1)
+    db.tracer('porte.renouvelee', { version: versionPorte() }, 'dirigeant')
+    return json(res, { lien: lienPorteGenerale(), version: versionPorte() })
+  }
+  if (route === '/qr.png' && methode === 'GET') {
+    // Image haute définition pour PowerPoint (1 200 px) : bleu YEBA sur blanc, contraste 11,4:1
+    const t = S.texte(url.searchParams.get('t'), 600)
+    if (!t.startsWith(URL_PUBLIQUE() + '/p/')) throw erreur(400, 'QR code limité aux liens de cette application.')
+    const nom = /^[a-z0-9-]{1,40}$/.test(url.searchParams.get('nom') || '') ? url.searchParams.get('nom') : 'qr'
+    return envoyer(res, 200, await QRCode.toBuffer(t, { ...OPTIONS_QR, type: 'png', width: 1200 }), 'image/png', { 'Content-Disposition': `attachment; filename="${nom}.png"` })
   }
   if (route === '/qr' && methode === 'GET') {
     const t = S.texte(url.searchParams.get('t'), 600)

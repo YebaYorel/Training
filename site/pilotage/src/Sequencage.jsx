@@ -153,7 +153,7 @@ export default function Sequencage({ cible, aller, services }) {
         <div><h1>Séquençage pédagogique</h1><div className="filet-or" /><p>Déposez un REAC, RC/RE, fiche RNCP ou RS, syllabus, contrat ou lettre de mission (Word, PDF, Excel) : objectifs, progression, déroulé, positionnement, quiz, grille et activités.</p></div>
         <Loi>RGPD : noms et e-mails masqués avant l’IA</Loi>
       </div>
-      {!services?.ia && <div className="alerte rouge">L’IA (Mistral) n’est pas configurée sur le serveur.</div>}
+      {!services?.ia && <div className="alerte rouge">L’IA n’est pas configurée sur le serveur (ANTHROPIC_API_KEY pour Claude).</div>}
       <form className="carte" onSubmit={async (e) => { e.preventDefault(); const r = await agir(() => api.sequencer({ ...d, heures: Number(d.heures) || undefined, jours: Number(d.jours) || undefined }), 'Séquençage terminé : relisez-le.'); if (r) aller('sequencage', r.id) }}>
         <label className={'zone-depot' + (extraction ? ' active' : '')} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); lire(e.dataTransfer.files[0]) }}>
           {extraction ? <Loader2 className="tourne" size={36} /> : <Upload size={36} color="var(--bleu)" aria-hidden />}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Building2, Globe, MessageSquareQuote, Plug, EyeOff, Eye } from 'lucide-react'
-import { api } from './api.js'
+import { Building2, Globe, MessageSquareQuote, Plug, EyeOff, Eye, QrCode, Download, RefreshCw } from 'lucide-react'
+import { api, qrPng, qrSvg } from './api.js'
 import { Chargement, Erreur, Champ, useAction, useCharger, Loi } from './ui.jsx'
 
 const INDICATEURS = {
@@ -10,6 +10,31 @@ const INDICATEURS = {
   reussite: 'Réussite aux évaluations des acquis (quiz)',
   miseEnPratique: 'Mise en pratique à 30 jours (évaluation à froid)',
   stagiaires: 'Nombre de stagiaires formés',
+}
+
+/* QR général : le même dans tous les supports YEBA (jamais en marque blanche : utiliser alors le QR de la formation) */
+function QrGeneral() {
+  const p = useCharger(() => api.porteGenerale())
+  const [agir, occupe] = useAction()
+  if (!p.donnees) return null
+  const renouveler = async () => confirm('Renouveler le QR général ? Tous les anciens QR imprimés ou collés dans vos supports cesseront de fonctionner.') && (await agir(() => api.renouvelerPorte(), 'Nouveau QR créé : remplacez-le dans vos supports.')) && p.recharger()
+  return (
+    <section className="carte">
+      <div className="carte-titre"><h2><QrCode aria-hidden /> QR général de la salle</h2></div>
+      <div className="porte">
+        <img className="qr-moyen" src={qrSvg(p.donnees.lien)} alt="QR code général de la salle" />
+        <div>
+          <p>À placer <strong>une fois pour toutes</strong> dans votre modèle PowerPoint YEBA : il ouvre la dernière salle en direct lancée, sinon le dernier questionnaire choisi « Via le QR », sinon une page d’attente.</p>
+          <p>Ouvre en ce moment : <strong>{p.donnees.salle ? `la salle ${p.donnees.salle}` : p.donnees.cible || 'la page d’attente'}</strong> · version {p.donnees.version}</p>
+          <div className="boutons">
+            <a className="bouton petit" href={qrPng(p.donnees.lien, 'qr-salle-yeba')} download><Download size={16} /> Image PNG</a>
+            <button className="bouton secondaire petit" disabled={occupe} onClick={renouveler}><RefreshCw size={16} /> Renouveler (si le QR a fuité)</button>
+          </div>
+          <small style={{ color: 'var(--gris)' }}>Deux formations en même temps ? Utilisez plutôt le QR de chaque formation, pour ne pas mélanger les groupes.</small>
+        </div>
+      </div>
+    </section>
+  )
 }
 
 export default function Reglages({ services }) {
@@ -25,6 +50,7 @@ export default function Reglages({ services }) {
   return (
     <>
       <div className="entete"><div><h1>Réglages</h1><div className="filet-or" /></div><button className="bouton" disabled={occupe} onClick={enregistrer}>Enregistrer</button></div>
+      <QrGeneral />
       <section className="carte">
         <div className="carte-titre"><h2><Building2 aria-hidden /> Mentions des factures et devis</h2></div>
         <div className="grille g2">
@@ -59,7 +85,7 @@ export default function Reglages({ services }) {
       <section className="carte">
         <div className="carte-titre"><h2><Plug aria-hidden /> Connecteurs (configurés sur le serveur, dans .env)</h2></div>
         <ul>
-          {[['ia', 'Mistral AI (Paris) — séquençage, transcription, synthèses'], ['brevo', 'Brevo (France) — envoi des e-mails'], ['agenda', 'Google Agenda — lien iCal privé (lecture seule)'], ['revolut', 'Revolut Business — lecture des virements'], ['airtable', 'Airtable — catalogue, clients, missions']].map(([k, l]) => (
+          {[['ia', 'IA (Claude, ou Mistral à Paris) — séquençage, devis d’audit, synthèses'], ['transcription', 'Transcription audio — whisper.cpp local ou Mistral Voxtral'], ['brevo', 'Brevo (France) — envoi des e-mails'], ['agenda', 'Google Agenda — lien iCal privé (lecture seule)'], ['revolut', 'Revolut Business — lecture des virements'], ['airtable', 'Airtable — catalogue, clients, missions']].map(([k, l]) => (
             <li key={k} style={{ marginBottom: 6 }}><span className={'etiquette ' + (services?.[k] ? 'vert' : 'orange')}>{services?.[k] ? 'branché' : 'non branché'}</span> {l}</li>
           ))}
         </ul>

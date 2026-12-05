@@ -188,14 +188,15 @@ function Detail({ id, aller, services }) {
     <>
       <button className="bouton discret" onClick={() => aller('audits')}><ArrowLeft /> Audits</button>
       <div className="entete"><div><h1>{x.client || 'Audit'}</h1><div className="filet-or" /><p>{x.contact}{x.lieu ? ` · ${x.lieu}` : ''} · {x.date}</p></div></div>
-      {!services?.ia && <div className="alerte rouge">L’IA (Mistral) n’est pas configurée : la transcription et l’analyse sont indisponibles.</div>}
-      {x.statut === 'enregistrement' && <Enregistreur audit={x} onSegment={a.recharger} />}
+      {!services?.ia && <div className="alerte rouge">L’IA n’est pas configurée (ANTHROPIC_API_KEY pour Claude) : l’analyse et le devis automatique sont indisponibles.</div>}
+      {!services?.transcription && <div className="alerte orange">Aucun service de transcription (Claude ne transcrit pas l’audio) : l’enregistrement est désactivé. Collez la transcription ou vos notes ci-dessous, ou faites installer whisper.cpp sur le serveur (WHISPER_URL, rien ne sort de chez vous).</div>}
+      {x.statut === 'enregistrement' && services?.transcription && <Enregistreur audit={x} onSegment={a.recharger} />}
       <section className="carte">
         <div className="carte-titre"><h2>Transcription — {x.segments.length} segment(s)</h2>{enErreur.length > 0 && <button className="bouton secondaire petit" disabled={occupe} onClick={async () => (await agir(() => api.retranscrire(x.id), 'Transcription relancée.')) && a.recharger()}><RotateCcw size={16} /> Relancer {enErreur.length} segment(s)</button>}</div>
         {x.segments.length ? <p style={{ whiteSpace: 'pre-wrap', maxHeight: 260, overflow: 'auto', background: '#f8f9fc', padding: 12, borderRadius: 10 }}>{texte || '…'}</p> : <p className="vide">Démarrez l’enregistrement : le texte apparaîtra ici au fil des segments.</p>}
         {!x.devis && (
           <>
-            <Champ label="Vos notes (ajoutées à la transcription)" id="au-notes"><textarea id="au-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Budget évoqué, dates souhaitées, détails non dits à voix haute…" /></Champ>
+            <Champ label={services?.transcription ? 'Vos notes (ajoutées à la transcription)' : 'Transcription ou notes de l’entretien'} id="au-notes"><textarea id="au-notes" rows={services?.transcription ? 4 : 12} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Budget évoqué, dates souhaitées, détails non dits à voix haute…" /></Champ>
             <button className="bouton or" disabled={occupe || !services?.ia} onClick={async () => (await agir(() => api.analyserAudit(x.id, notes), 'Devis préparé : relis-le.')) && a.recharger()}>{occupe ? <Loader2 className="tourne" /> : <Sparkles />} Préparer le devis</button>
           </>
         )}

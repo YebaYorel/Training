@@ -139,6 +139,38 @@ test('salle en direct : rejoindre, réponse refusée avant la question, clôture
   assert.equal(fin.statut, 200)
 })
 
+test('QR permanent : attente, salle ouverte, questionnaire désigné, jeton falsifié, PNG', async () => {
+  const d = await appel(`/api/pilotage/formations/${fpa.id}`)
+  const jeton = new URL(d.corps.porte.lien).searchParams.get('f')
+  assert.ok(jeton.startsWith('f.'))
+  assert.equal((await appel(`/api/pilotage/formations/${fpa.id}`)).corps.porte.lien, d.corps.porte.lien, 'lien figé : le QR du PowerPoint ne change pas')
+  const porte = () => appel(`/p/api/porte/${encodeURIComponent(jeton)}`, { sansCookie: true })
+  assert.equal((await porte()).corps.attente, true)
+  const quiz = await appel(`/api/pilotage/formations/${fpa.id}/questionnaires`, { methode: 'POST', corps: { type: 'quiz', questions: [{ libelle: '1 + 1 ?', options: ['2', '3'], bonne: 0 }] } })
+  const s = await appel('/api/pilotage/salles', { methode: 'POST', corps: { questionnaire: quiz.corps.id } })
+  assert.equal((await porte()).corps.salle, s.corps.code, 'la salle ouverte est prioritaire')
+  await appel(`/api/pilotage/salles/${s.corps.code}/commande`, { methode: 'POST', corps: { action: 'terminer' } })
+  const chaud = await appel(`/api/pilotage/formations/${fpa.id}/questionnaires`, { methode: 'POST', corps: { type: 'chaud' } })
+  assert.equal((await appel(`/api/pilotage/formations/${mum.id}/porte`, { methode: 'POST', corps: { questionnaire: chaud.corps.id } })).statut, 400, 'pas de questionnaire d’une autre formation')
+  await appel(`/api/pilotage/formations/${fpa.id}/porte`, { methode: 'POST', corps: { questionnaire: chaud.corps.id } })
+  const q = (await porte()).corps
+  assert.ok(q.q && q.cle === 'q:' + chaud.corps.id)
+  assert.equal((await appel(`/p/api/q/${encodeURIComponent(q.q)}`, { sansCookie: true })).statut, 200)
+  const faux = jeton.slice(0, -2) + (jeton.endsWith('AA') ? 'BB' : 'AA')
+  assert.equal((await appel(`/p/api/porte/${encodeURIComponent(faux)}`, { sansCookie: true })).statut, 404)
+  assert.equal((await appel(`/p/api/porte/${encodeURIComponent(q.q)}`, { sansCookie: true })).statut, 404, 'un jeton de questionnaire n’ouvre pas une porte')
+  // QR général : renouvelable, l'ancien cesse de fonctionner
+  const g1 = (await appel('/api/pilotage/porte')).corps
+  const jg = new URL(g1.lien).searchParams.get('g')
+  assert.equal((await appel(`/p/api/porte/${encodeURIComponent(jg)}`, { sansCookie: true })).statut, 200)
+  await appel('/api/pilotage/porte/renouveler', { methode: 'POST', corps: {} })
+  assert.equal((await appel(`/p/api/porte/${encodeURIComponent(jg)}`, { sansCookie: true })).statut, 404)
+  const png = await appel(`/api/pilotage/qr.png?t=${encodeURIComponent(d.corps.porte.lien)}&nom=qr-test`)
+  assert.equal(png.statut, 200)
+  assert.equal(png.corps.subarray(1, 4).toString(), 'PNG')
+  assert.equal((await appel(`/api/pilotage/qr.png?t=${encodeURIComponent('https://pirate.example/p/')}`)).statut, 400)
+})
+
 test('facture : brouillon le dernier jour, numérotation continue, facture émise non modifiable', async () => {
   const b = await appel(`/api/pilotage/formations/${fpa.id}/facture`, { methode: 'POST' })
   assert.equal(b.corps.statut, 'brouillon')

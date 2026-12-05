@@ -93,12 +93,18 @@ function Formulaire({ titre, questions, demanderNom = true, onEnvoyer }) {
   )
 }
 
-const Merci = ({ texte = 'Merci ! Vos réponses sont enregistrées.' }) => (
-  <div className="ecran centre"><CheckCircle2 size={72} className="ok" aria-hidden /><h1>{texte}</h1><p>Vous pouvez fermer cette page.</p></div>
-)
+function Merci({ texte = 'Merci ! Vos réponses sont enregistrées.', onSuite }) {
+  // Arrivé par le QR permanent : retour automatique à la salle d'attente pour l'activité suivante
+  useEffect(() => { if (onSuite) { const t = setTimeout(onSuite, 8000); return () => clearTimeout(t) } }, [onSuite])
+  return (
+    <div className="ecran centre"><CheckCircle2 size={72} className="ok" aria-hidden /><h1>{texte}</h1>
+      {onSuite ? <button className="principal plein" onClick={onSuite}>Activité suivante <ChevronRight /></button> : <p>Vous pouvez fermer cette page.</p>}
+    </div>
+  )
+}
 
 /* ---------- Questionnaire par lien ---------- */
-function ParLien({ jeton }) {
+function ParLien({ jeton, onSuite }) {
   const [q, setQ] = useState(null)
   const [erreur, setErreur] = useState('')
   const [intro, setIntro] = useState(true)
@@ -106,15 +112,15 @@ function ParLien({ jeton }) {
   useEffect(() => { appel(`/p/api/q/${encodeURIComponent(jeton)}`).then(setQ, (e) => setErreur(e.message)) }, [jeton])
   if (erreur) return <div className="ecran centre"><XCircle size={64} aria-hidden /><h1>{erreur}</h1><p>Demandez un nouveau lien à votre formateur.</p></div>
   if (!q) return <div className="ecran centre"><Loader2 className="tourne" size={48} /></div>
-  if (fini) return <Merci />
+  if (fini) return <Merci onSuite={onSuite} />
   if (intro && q.marque) return <div className="ecran centre sombre"><Chalumeau onFin={() => setIntro(false)} /><button className="passer" onClick={() => setIntro(false)}>Passer</button></div>
   return <Formulaire titre={q.titre} questions={q.questions} onEnvoyer={async (reponses, participant) => { await appel(`/p/api/q/${encodeURIComponent(jeton)}`, { participant, reponses }); setFini(true) }} />
 }
 
 /* ---------- Salle en direct ---------- */
-function Direct({ codeInitial }) {
+function Direct({ codeInitial, onSuite }) {
   const [code, setCode] = useState(codeInitial || '')
-  const [pseudo, setPseudo] = useState('')
+  const [pseudo, setPseudo] = useState(() => sessionStorage.getItem('pseudo') || '')
   const [jeton, setJeton] = useState(() => (codeInitial ? sessionStorage.getItem('salle:' + codeInitial.toUpperCase()) : null))
   const [etat, setEtat] = useState(null)
   const [erreur, setErreur] = useState('')
@@ -136,6 +142,7 @@ function Direct({ codeInitial }) {
     try {
       const r = await appel(`/p/api/salle/${C}/rejoindre`, { pseudo })
       sessionStorage.setItem('salle:' + C, r.jeton)
+      sessionStorage.setItem('pseudo', pseudo)
       setJeton(r.jeton)
       setEtat(r.etat)
     } catch (x) {
@@ -171,11 +178,11 @@ function Direct({ codeInitial }) {
     return <div className="ecran centre sombre"><Users size={56} className="or" aria-hidden /><h1>Vous êtes dans la salle</h1><p aria-live="polite">{etat.participants} participant{etat.participants > 1 ? 's' : ''} connecté{etat.participants > 1 ? 's' : ''}.<br />Le formateur va lancer : regardez votre écran.</p><div className="points" aria-hidden><span /><span /><span /></div></div>
   if (etat.etat === 'intro')
     return <div className="ecran centre sombre">{etat.marque ? <Chalumeau onFin={() => {}} /> : <><Loader2 className="tourne or" size={56} /><h1>C’est parti…</h1></>}</div>
-  if (etat.etat === 'fin') return <Merci texte="Merci pour votre participation !" />
+  if (etat.etat === 'fin') return <Merci texte="Merci pour votre participation !" onSuite={onSuite} />
 
   // Mode libre (évaluation à chaud en salle) : tout le questionnaire
   if (etat.mode === 'libre' && etat.questionnaire)
-    return envoye ? <Merci /> : <Formulaire titre={etat.titre} questions={etat.questionnaire.questions} demanderNom={false} onEnvoyer={async (rep) => { await appel(`/p/api/salle/${C}/repondre`, { p: jeton, reponse: rep }); setEnvoye(true) }} />
+    return envoye ? <Merci onSuite={onSuite} /> : <Formulaire titre={etat.titre} questions={etat.questionnaire.questions} demanderNom={false} onEnvoyer={async (rep) => { await appel(`/p/api/salle/${C}/repondre`, { p: jeton, reponse: rep }); setEnvoye(true) }} />
 
   // Mode piloté (quiz) : une question à la fois
   const q = etat.question
@@ -213,8 +220,58 @@ function Direct({ codeInitial }) {
   )
 }
 
+/* ---------- QR permanent (collé dans le PowerPoint) ----------
+   Le stagiaire scanne une seule fois : la page attend que le formateur ouvre une activité (quiz, évaluation…),
+   y entre toute seule, puis revient en attente pour la suivante. */
+function Porte({ jeton }) {
+  const [cible, setCible] = useState(null)
+  const [erreur, setErreur] = useState('')
+  const [tour, setTour] = useState(0)
+  useEffect(() => {
+    let fini = false
+    let attente = 2500
+    let minuteur
+    const sonder = async () => {
+      try {
+        const r = await appel(`/p/api/porte/${encodeURIComponent(jeton)}`)
+        if (fini) return
+        const faits = JSON.parse(sessionStorage.getItem('faits') || '[]')
+        if (!r.attente && !faits.includes(r.cle)) return setCible(r)
+        setCible((c) => ({ attente: true, titre: r.attente ? r.titre : c?.titre }))
+      } catch (x) {
+        if (fini) return
+        if (/plus actif/.test(x.message)) return setErreur(x.message)
+      }
+      attente = Math.min(attente * 1.3, 10000) // de 2,5 s à 10 s : léger pour le Wi-Fi de la salle
+      minuteur = setTimeout(sonder, document.hidden ? 15000 : attente)
+    }
+    sonder()
+    return () => { fini = true; clearTimeout(minuteur) }
+  }, [jeton, tour])
+  // Activité terminée : on la note pour ne pas y revenir, puis retour en salle d'attente
+  const suite = () => {
+    const faits = JSON.parse(sessionStorage.getItem('faits') || '[]')
+    if (cible?.cle) sessionStorage.setItem('faits', JSON.stringify([...faits, cible.cle].slice(-30)))
+    setCible(null)
+    setTour((n) => n + 1)
+  }
+  if (erreur) return <div className="ecran centre"><XCircle size={64} aria-hidden /><h1>{erreur}</h1><p>Demandez le nouveau QR code à votre formateur.</p></div>
+  if (cible?.salle) return <Direct key={cible.salle} codeInitial={cible.salle} onSuite={suite} />
+  if (cible?.q) return <ParLien key={cible.q} jeton={cible.q} onSuite={suite} />
+  return (
+    <div className="ecran centre sombre">
+      <Users size={56} className="or" aria-hidden />
+      <h1>Bienvenue{cible?.titre ? ' !' : ''}</h1>
+      {cible?.titre && <p>{cible.titre}</p>}
+      <p aria-live="polite">Gardez cette page ouverte : elle s’ouvrira toute seule dès que votre formateur lancera l’activité.</p>
+      <div className="points" aria-hidden><span /><span /><span /></div>
+    </div>
+  )
+}
+
 export default function Apprenant() {
   const params = useMemo(() => new URLSearchParams(location.search), [])
   useEffect(() => { document.title = 'Questionnaire' }, [])
-  return <main className="apprenant">{params.get('q') ? <ParLien jeton={params.get('q')} /> : <Direct codeInitial={params.get('salle') || ''} />}</main>
+  const porte = params.get('f') || params.get('g')
+  return <main className="apprenant">{porte ? <Porte jeton={porte} /> : params.get('q') ? <ParLien jeton={params.get('q')} /> : <Direct codeInitial={params.get('salle') || ''} />}</main>
 }

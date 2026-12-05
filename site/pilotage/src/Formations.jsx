@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { ArrowLeft, Plus, Camera, CheckCircle2, Circle, QrCode, Radio, Mail, BarChart3, Link2, UserPlus, UserMinus, Video, Receipt, ClipboardList, AlertTriangle, ShieldAlert, Trash2 } from 'lucide-react'
-import { api, dateFr, qrEnImage } from './api.js'
+import { ArrowLeft, Plus, Camera, CheckCircle2, Circle, QrCode, Radio, Mail, BarChart3, Link2, UserPlus, UserMinus, Video, Receipt, ClipboardList, AlertTriangle, ShieldAlert, Trash2, Download } from 'lucide-react'
+import { api, dateFr, qrEnImage, qrPng, qrSvg } from './api.js'
 import { Chargement, Erreur, Modale, Champ, useAction, useCharger, useNotifier, Loi } from './ui.jsx'
 import FormationFiche from './FormationFiche.jsx'
 import Salle from './Salle.jsx'
@@ -179,8 +179,26 @@ function OngletQuestionnaires({ f, recharger }) {
     const s = await agir(() => api.creerSalle(q.id, mode))
     if (s) setSalle(s)
   }
+  const viser = async (qid) => (await agir(() => api.porte(f.id, qid), qid ? 'Le QR de la formation ouvre maintenant ce questionnaire.' : 'Le QR de la formation revient en attente.')) && recharger()
+  const nomFichier = 'qr-' + (f.intitule || 'formation').normalize('NFD').replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase().replace(/^-|-$/g, '').slice(0, 30)
   return (
     <>
+      <section className="carte">
+        <div className="carte-titre"><h2><QrCode aria-hidden /> QR permanent de la formation</h2></div>
+        <div className="porte">
+          <img className="qr-moyen" src={qrSvg(f.porte.lien)} alt="QR code permanent de la formation" />
+          <div>
+            <p><strong>Un seul QR pour toute la formation</strong>, à coller dans le PowerPoint (diapositive d’accueil, de quiz, d’évaluation). Les stagiaires le scannent : la page attend, puis s’ouvre toute seule sur ce que vous lancez.</p>
+            <p aria-live="polite">Ouvre en ce moment : <strong>{f.porte.salle ? `la salle en direct ${f.porte.salle}` : f.porte.cible || 'la page d’attente'}</strong></p>
+            <div className="boutons">
+              <a className="bouton petit" href={qrPng(f.porte.lien, nomFichier)} download><Download size={16} /> Image pour PowerPoint (PNG)</a>
+              <button className="bouton secondaire petit" onClick={() => navigator.clipboard.writeText(f.porte.lien).then(() => notifier('Lien copié.'))}><Link2 size={16} /> Lien</button>
+              {f.porte.cible && <button className="bouton secondaire petit" disabled={occupe} onClick={() => viser(null)}>Remettre en attente</button>}
+            </div>
+            <small style={{ color: 'var(--gris)' }}>Priorité : une salle en direct ouverte, sinon le questionnaire choisi (bouton « Via le QR »), sinon l’attente. Valable 2 ans.</small>
+          </div>
+        </div>
+      </section>
       <section className="carte">
         <div className="carte-titre"><h2><Plus aria-hidden /> Créer</h2>{f.marqueBlanche && <span className="etiquette sombre">marque blanche : sans logo YEBA</span>}</div>
         <div className="grille g4">
@@ -199,6 +217,7 @@ function OngletQuestionnaires({ f, recharger }) {
             <div><strong>{q.titre}</strong><div style={{ color: 'var(--gris)', fontSize: '0.9rem' }}>{q.reponses} réponse(s)</div></div>
             <div className="boutons">
               <button className="bouton secondaire petit" onClick={() => setQr(q)}><QrCode size={16} /> QR</button>
+              {q.type !== 'quiz' && <button className={'bouton petit ' + (f.porte.id === q.id ? '' : 'secondaire')} aria-pressed={f.porte.id === q.id} disabled={occupe} onClick={() => viser(f.porte.id === q.id ? null : q.id)}><Radio size={16} /> Via le QR</button>}
               <button className="bouton secondaire petit" onClick={() => navigator.clipboard.writeText(q.lien).then(() => notifier('Lien copié.'))}><Link2 size={16} /> Lien</button>
               {['quiz', 'chaud'].includes(q.type) && <button className="bouton or petit" onClick={() => lancer(q, q.type === 'quiz' ? 'pilote' : 'libre')}><Radio size={16} /> En direct</button>}
               {['froid', 'positionnement'].includes(q.type) && <button className="bouton secondaire petit" disabled={occupe} onClick={() => agir(() => api.envoyerQuestionnaire(q.id), (r) => `${r.prepares} e-mail(s) préparé(s) dans « À valider »${r.incomplets ? `, dont ${r.incomplets} sans adresse` : ''}.`)}><Mail size={16} /> Préparer l’envoi</button>}
@@ -214,6 +233,7 @@ function OngletQuestionnaires({ f, recharger }) {
             <img className="qr-grand" style={{ border: '2px solid var(--trait)' }} src={qr.qr ? qrEnImage(qr.qr) : `/api/pilotage/qr?t=${encodeURIComponent(qr.lien)}`} alt="QR code du questionnaire" />
             <p style={{ wordBreak: 'break-all', fontSize: '0.85rem', color: 'var(--gris)' }}>{qr.lien}</p>
             <p>Lien signé, valable {qr.type === 'froid' ? '90' : '30'} jours. Aucun compte à créer pour les stagiaires.</p>
+            {qr.lien && <a className="bouton petit" href={qrPng(qr.lien, 'qr-' + qr.type)} download><Download size={16} /> Image PNG</a>}
           </div>
         </Modale>
       )}
@@ -238,7 +258,7 @@ function OngletDistanciel({ f, recharger }) {
       <section className="carte">
         <div className="carte-titre"><h2><Video aria-hidden /> Journal de séance à distance</h2><div className="boutons"><Loi>Art. D.6313-3-1 c. trav.</Loi><Loi>RGPD</Loi><Loi>IA Act : risque minimal</Loi></div></div>
         {f.lienVisio && <p>Lien de la classe : <a href={f.lienVisio} target="_blank" rel="noopener noreferrer">{f.lienVisio}</a></p>}
-        <p style={{ color: 'var(--gris)' }}>Collez la liste de présence exportée de Meet (une ligne par personne : <em>Nom ; arrivée ; départ</em>) et, si vous l’avez, la transcription Meet. La synthèse (déroulé et points abordés) est faite par Mistral AI (Paris), noms et e-mails pseudonymisés.</p>
+        <p style={{ color: 'var(--gris)' }}>Collez la liste de présence exportée de Meet (une ligne par personne : <em>Nom ; arrivée ; départ</em>) et, si vous l’avez, la transcription Meet. La synthèse (déroulé et points abordés) est faite par l’IA configurée ; noms des stagiaires, e-mails et téléphones sont retirés avant l’envoi.</p>
         <form onSubmit={enregistrer}>
           <div className="grille g3">
             <Champ label="Date" id="sd"><input id="sd" type="date" required value={s.date} onChange={(e) => setS({ ...s, date: e.target.value })} /></Champ>
