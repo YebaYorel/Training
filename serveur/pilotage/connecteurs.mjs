@@ -101,7 +101,8 @@ export function joursOuvres(debut, fin, horaires = '', heuresJour = null) {
   const jours = []
   for (let d = new Date(debut + 'T12:00:00Z'); d <= new Date((fin || debut) + 'T12:00:00Z') && jours.length < 260; d.setUTCDate(d.getUTCDate() + 1)) {
     const j = d.getUTCDay()
-    if (j !== 0 && j !== 6) jours.push({ date: d.toISOString().slice(0, 10), debut: hd || '08:30', fin: hf || '16:30', pauses: '12:00-13:00', ...(heuresJour ? { heures: Number(heuresJour) } : {}) })
+    if (j !== 0 && j !== 6) jours.push({ date: d.toISOString().slice(0, 10), debut: hd || '', fin: hf || '', pauses: '', // jamais supposés : à confirmer par le dirigeant
+ ...(heuresJour ? { heures: Number(heuresJour) } : {}) })
   }
   return jours
 }

@@ -98,6 +98,7 @@ export function controler(f, auj = aujourdhui()) {
       ...(f.type === 'coaching' ? ['Coaching : vérifiez qu’il relève bien de l’action de formation (art. L.6313-1), sinon pas de prise en charge OPCO ni de BPF.'] : []),
       ...(sousTraitance(f) && f.marqueBlanche !== false ? ['Marque blanche : aucun document remis aux stagiaires ne doit porter le nom YEBA FORMATIONS.'] : []),
       ...(!debut ? ['Dates manquantes : ajoutez les journées pour calculer les échéances.'] : []),
+      ...((f.jours || []).some((j) => !j.absente && !j.heures && (!j.debut || !j.fin)) ? ['Horaires ou pauses non confirmés pour certaines journées : à renseigner (ils ne sont jamais supposés).'] : []),
     ],
   }
 }

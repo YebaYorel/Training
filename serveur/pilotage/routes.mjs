@@ -181,7 +181,7 @@ function nettoyerFormation(b, existante = {}) {
   if (b.tarif !== undefined) f.tarif = { unite: ['heure', 'jour', 'forfait', 'stagiaire'].includes(b.tarif.unite) ? b.tarif.unite : 'heure', montant: S.nombre(b.tarif.montant, 0, 1e6) }
   for (const k of ['client', 'centre']) if (b[k] !== undefined) f[k] = b[k] ? Object.fromEntries(['nom', 'contact', 'email', 'telephone', 'adresse', 'siret'].map((x) => [x, S.texte(b[k][x], 200)])) : null
   if (b.contrat !== undefined) f.contrat = { reference: S.texte(b.contrat?.reference, 120), paye: b.contrat?.paye === true ? true : b.contrat?.paye === false ? false : null }
-  if (b.jours !== undefined) f.jours = [].concat(b.jours).slice(0, 260).filter((j) => S.DATE.test(j.date)).map((j) => ({ date: j.date, debut: /^\d{2}:\d{2}$/.test(j.debut) ? j.debut : '08:30', fin: /^\d{2}:\d{2}$/.test(j.fin) ? j.fin : '16:30', pauses: S.texte(j.pauses, 60), ...(j.absente ? { absente: true } : {}) }))
+  if (b.jours !== undefined) f.jours = [].concat(b.jours).slice(0, 260).filter((j) => S.DATE.test(j.date)).map((j) => ({ date: j.date, debut: /^\d{2}:\d{2}$/.test(j.debut) ? j.debut : '', fin: /^\d{2}:\d{2}$/.test(j.fin) ? j.fin : '', pauses: /^(\d{2}:\d{2}-\d{2}:\d{2})(,\d{2}:\d{2}-\d{2}:\d{2})*$/.test(String(j.pauses || '').replace(/\s/g, '')) ? String(j.pauses).replace(/\s/g, '') : '', ...(j.absente ? { absente: true } : {}) }))
   if (b.referentiel !== undefined) f.referentiel = b.referentiel ? { type: S.texte(b.referentiel.type, 20), code: S.texte(b.referentiel.code, 40) } : null
   return f
 }

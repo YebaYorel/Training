@@ -16,27 +16,29 @@ function automatiques(date, auj) {
   const ajouter = (cle, titre, extra = {}) => t.push({ id: 'auto:' + cle, source: 'auto', titre, date, ...extra })
   for (const f of lister('formation', (x) => x.statut !== 'annulee')) {
     const { debut, fin } = bornes(f)
+    // Regroupement par formation dans le tableau de bord : « court » est l'intitulé sans le nom de la formation
+    const ajouterF = (cle, court, extra = {}) => ajouter(cle, `${court} — ${f.intitule}`, { court, groupe: { id: f.id, titre: f.intitule }, ...extra })
     for (const l of controler(f, auj).lignes) {
       if (l.fait) continue
       const due = l.echeance === date || (date === auj && l.statut === 'en_retard')
-      if (due) ajouter(`${f.id}:${l.cle}`, `${l.libelle} — ${f.intitule}`, { priorite: l.bloquant ? 'haute' : 'normale', retard: l.statut === 'en_retard', lien: { module: 'formations', id: f.id, piece: l.cle }, base: l.base })
+      if (due) ajouterF(`${f.id}:${l.cle}`, `${l.libelle}`, { priorite: l.bloquant ? 'haute' : 'normale', retard: l.statut === 'en_retard', lien: { module: 'formations', id: f.id, piece: l.cle }, base: l.base })
     }
     const jour = (f.jours || []).find((j) => j.date === date)
     if (jour) {
-      ajouter(`${f.id}:jour:${date}:emargement`, `Émargements matin et après-midi (photo) — ${f.intitule}`, { priorite: 'haute', lien: { module: 'formations', id: f.id, onglet: 'emargement' }, horaire: `${jour.debut || ''}–${jour.fin || ''}` })
-      if (f.modalite !== 'presentiel') ajouter(`${f.id}:jour:${date}:visio`, `Ouvrir le journal de séance à distance — ${f.intitule}`, { lien: { module: 'formations', id: f.id, onglet: 'distanciel' } })
+      ajouterF(`${f.id}:jour:${date}:emargement`, `Émargements matin et après-midi (photo)`, { priorite: 'haute', lien: { module: 'formations', id: f.id, onglet: 'emargement' }, horaire: jour.debut && jour.fin ? `${jour.debut}–${jour.fin}` : 'horaires à confirmer' })
+      if (f.modalite !== 'presentiel') ajouterF(`${f.id}:jour:${date}:visio`, `Ouvrir le journal de séance à distance`, { lien: { module: 'formations', id: f.id, onglet: 'distanciel' } })
       if (date === fin) {
-        ajouter(`${f.id}:fin:quiz`, `Lancer le quiz final sur les téléphones — ${f.intitule}`, { lien: { module: 'questionnaires', formation: f.id } })
-        ajouter(`${f.id}:fin:chaud`, `Faire l’évaluation à chaud en salle (QR code) — ${f.intitule}`, { priorite: 'haute', lien: { module: 'questionnaires', formation: f.id } })
-        ajouter(`${f.id}:fin:facture`, `Valider et envoyer la facture du jour — ${f.intitule}`, { priorite: 'haute', lien: { module: 'factures', formation: f.id } })
+        ajouterF(`${f.id}:fin:quiz`, `Lancer le quiz final sur les téléphones`, { lien: { module: 'questionnaires', formation: f.id } })
+        ajouterF(`${f.id}:fin:chaud`, `Faire l’évaluation à chaud en salle (QR code)`, { priorite: 'haute', lien: { module: 'questionnaires', formation: f.id } })
+        ajouterF(`${f.id}:fin:facture`, `Valider et envoyer la facture du jour`, { priorite: 'haute', lien: { module: 'factures', formation: f.id } })
       }
     }
-    if (debut && plus(debut, -1) === date) ajouter(`${f.id}:veille`, `Veille de formation : salle, matériel, mallette, liste des présents — ${f.intitule}`, { lien: { module: 'formations', id: f.id } })
+    if (debut && plus(debut, -1) === date) ajouterF(`${f.id}:veille`, `Veille de formation : salle, matériel, mallette, liste des présents`, { lien: { module: 'formations', id: f.id } })
     // Contrat : a-t-il été payé ? (demandé automatiquement, croisé avec les factures)
     if (f.contrat && f.contrat.paye !== true && fin && fin < date) {
       const fact = lister('facture', (x) => x.formation === f.id && x.statut !== 'brouillon')
       const payee = fact.length && fact.every((x) => x.statut === 'payee')
-      if (!payee) ajouter(`${f.id}:contrat-paye`, `Le contrat « ${f.contrat.reference || f.intitule} » a-t-il été payé ? ${fact.length ? `(facture ${fact.map((x) => x.numero).join(', ')} : ${fact.map((x) => x.statut).join(', ')})` : '(aucune facture émise)'}`, { question: 'paiement', lien: { module: 'factures', formation: f.id } })
+      if (!payee) ajouterF(`${f.id}:contrat-paye`, `Le contrat « ${f.contrat.reference || f.intitule} » a-t-il été payé ? ${fact.length ? `(facture ${fact.map((x) => x.numero).join(', ')} : ${fact.map((x) => x.statut).join(', ')})` : '(aucune facture émise)'}`, { question: 'paiement', lien: { module: 'factures', formation: f.id } })
     }
   }
   for (const fa of lister('facture', (x) => ['emise', 'partielle'].includes(x.statut) && x.echeance && x.echeance < date)) {
@@ -54,7 +56,7 @@ export function tachesDu(date, auj = aujourdhui()) {
   const auto = automatiques(date, auj)
     .map((x) => {
       const e = etats[x.id] || {}
-      return { ...x, titre: e.titre || x.titre, faite: !!e.faite, note: e.note || '', reporteeA: e.reporteeA || null }
+      return { ...x, titre: e.titre || x.titre, court: e.titre || x.court, faite: !!e.faite, note: e.note || '', reporteeA: e.reporteeA || null }
     })
     .filter((x) => !x.reporteeA || x.reporteeA === date)
   const reportees = lister('etat_tache', (e) => e.reporteeA === date && e.instantane).map((e) => ({ ...e.instantane, id: e.id, faite: !!e.faite, reporteeA: date, titre: e.titre || e.instantane.titre }))

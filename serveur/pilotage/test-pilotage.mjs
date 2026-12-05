@@ -85,7 +85,7 @@ test('formations, CRM : Kévin en FPA n’apparaît pas en MUM sans ton accord',
   const auj = aujourdhui()
   const r = await appel('/api/pilotage/formations', {
     methode: 'POST',
-    corps: { intitule: 'Formateur professionnel d’adultes', type: 'continue', modalite: 'presentiel', debut: auj, fin: auj, jours: [{ date: auj, debut: '08:30', fin: '16:30', pauses: '1h' }], tarif: { unite: 'heure', montant: 60 }, client: { nom: 'Entreprise Test', email: 'compta@test.re' }, objectifs: ['Animer une séquence', 'Évaluer les acquis'] },
+    corps: { intitule: 'Formateur professionnel d’adultes', type: 'continue', modalite: 'presentiel', debut: auj, fin: auj, jours: [{ date: auj, debut: '08:30', fin: '16:30', pauses: '12:00-13:00' }], tarif: { unite: 'heure', montant: 60 }, client: { nom: 'Entreprise Test', email: 'compta@test.re' }, objectifs: ['Animer une séquence', 'Évaluer les acquis'] },
   })
   assert.equal(r.statut, 201)
   fpa = r.corps

@@ -1,0 +1,115 @@
+// Appels au moteur Pilotage (même origine). Le cookie de session est HttpOnly : le code ne le voit jamais.
+// L'en-tête X-Pilotage sert de protection anti-CSRF (un autre site ne peut pas l'ajouter sans autorisation CORS).
+
+export class ErreurApi extends Error {
+  constructor(message, code) {
+    super(message)
+    this.code = code
+  }
+}
+
+let surDeconnexion = () => {}
+export const quandDeconnecte = (fn) => (surDeconnexion = fn)
+
+async function appel(chemin, { methode = 'GET', corps, brut, type } = {}) {
+  const r = await fetch(chemin, {
+    method: methode,
+    credentials: 'same-origin',
+    headers: {
+      'X-Pilotage': '1',
+      ...(corps !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(brut && type ? { 'Content-Type': type } : {}),
+    },
+    body: corps !== undefined ? JSON.stringify(corps) : brut,
+  })
+  const t = r.headers.get('content-type') || ''
+  if (!r.ok) {
+    const e = t.includes('json') ? (await r.json()).erreur : `Erreur ${r.status}`
+    if (r.status === 401 && !chemin.endsWith('/connexion')) surDeconnexion()
+    throw new ErreurApi(e || `Erreur ${r.status}`, r.status)
+  }
+  if (t.includes('json')) return r.json()
+  return { fichier: await r.blob(), nom: /filename="([^"]+)"/.exec(r.headers.get('content-disposition') || '')?.[1] }
+}
+
+const P = '/api/pilotage'
+export const api = {
+  etat: () => appel(`${P}/etat`),
+  connexion: (motDePasse, code) => appel(`${P}/connexion`, { methode: 'POST', corps: { motDePasse, code } }),
+  deconnexion: () => appel(`${P}/deconnexion`, { methode: 'POST' }),
+  tableau: () => appel(`${P}/tableau`),
+  taches: (date) => appel(`${P}/taches?date=${date}`),
+  ajouterTache: (t) => appel(`${P}/taches`, { methode: 'POST', corps: t }),
+  majTache: (id, m) => appel(`${P}/taches/${encodeURIComponent(id)}`, { methode: 'PATCH', corps: m }),
+  supprimerTache: (id) => appel(`${P}/taches/${encodeURIComponent(id)}`, { methode: 'DELETE' }),
+  formations: () => appel(`${P}/formations`),
+  formation: (id) => appel(`${P}/formations/${id}`),
+  creerFormation: (f) => appel(`${P}/formations`, { methode: 'POST', corps: f }),
+  majFormation: (id, f) => appel(`${P}/formations/${id}`, { methode: 'PATCH', corps: f }),
+  piece: (id, cle, fait, note) => appel(`${P}/formations/${id}/pieces/${cle}`, { methode: 'POST', corps: { fait, note } }),
+  inscrire: (id, p) => appel(`${P}/formations/${id}/apprenants`, { methode: 'POST', corps: p }),
+  desinscrire: (id, pid) => appel(`${P}/formations/${id}/apprenants/${pid}`, { methode: 'DELETE' }),
+  emarger: (id, date, demi, fichier) => appel(`${P}/formations/${id}/emargements?date=${date}&demi=${demi}`, { methode: 'POST', brut: fichier, type: fichier.type || 'application/octet-stream' }),
+  seance: (id, s) => appel(`${P}/formations/${id}/seances`, { methode: 'POST', corps: s }),
+  questionnaire: (id, type, questions) => appel(`${P}/formations/${id}/questionnaires`, { methode: 'POST', corps: { type, questions } }),
+  analyse: (qid) => appel(`${P}/questionnaires/${qid}/analyse`),
+  besoins: (qid) => appel(`${P}/questionnaires/${qid}/besoins`),
+  envoyerQuestionnaire: (qid) => appel(`${P}/questionnaires/${qid}/envoyer`, { methode: 'POST', corps: {} }),
+  creerSalle: (questionnaire, mode) => appel(`${P}/salles`, { methode: 'POST', corps: { questionnaire, mode } }),
+  commande: (code, action) => appel(`${P}/salles/${code}/commande`, { methode: 'POST', corps: { action } }),
+  factures: () => appel(`${P}/factures`),
+  brouillonFacture: (fid) => appel(`${P}/formations/${fid}/facture`, { methode: 'POST' }),
+  majFacture: (id, m) => appel(`${P}/factures/${id}`, { methode: 'PATCH', corps: m }),
+  emettre: (id) => appel(`${P}/factures/${id}/emettre`, { methode: 'POST', corps: {} }),
+  paiement: (id, p) => appel(`${P}/factures/${id}/paiement`, { methode: 'POST', corps: p }),
+  envoyerFacture: (id, d) => appel(`${P}/factures/${id}/envoyer`, { methode: 'POST', corps: d }),
+  rapprochement: () => appel(`${P}/banque/rapprochement`),
+  envois: () => appel(`${P}/envois`),
+  corrigerEnvoi: (id, m) => appel(`${P}/envois/${id}`, { methode: 'PATCH', corps: m }),
+  validerEnvoi: (id) => appel(`${P}/envois/${id}/valider`, { methode: 'POST', corps: {} }),
+  refuserEnvoi: (id) => appel(`${P}/envois/${id}/refuser`, { methode: 'POST', corps: {} }),
+  audits: () => appel(`${P}/audits`),
+  audit: (id) => appel(`${P}/audits/${id}`),
+  nouvelAudit: (a) => appel(`${P}/audits`, { methode: 'POST', corps: a }),
+  segment: (id, n, blob) => appel(`${P}/audits/${id}/segments?n=${n}`, { methode: 'POST', brut: blob, type: blob.type || 'audio/webm' }),
+  retranscrire: (id) => appel(`${P}/audits/${id}/retranscrire`, { methode: 'POST', corps: {} }),
+  analyserAudit: (id, notes) => appel(`${P}/audits/${id}/analyser`, { methode: 'POST', corps: { notes } }),
+  corrigerDevis: (id, d) => appel(`${P}/audits/${id}/devis`, { methode: 'PATCH', corps: d }),
+  validerDevis: (id, d) => appel(`${P}/audits/${id}/valider`, { methode: 'POST', corps: d }),
+  extraire: (fichier) => appel(`${P}/extraire?nom=${encodeURIComponent(fichier.name)}`, { methode: 'POST', brut: fichier, type: 'application/octet-stream' }),
+  sequencages: () => appel(`${P}/sequencages`),
+  sequencage: (id) => appel(`${P}/sequencages/${id}`),
+  sequencer: (d) => appel(`${P}/sequencages`, { methode: 'POST', corps: d }),
+  appliquer: (id) => appel(`${P}/sequencages/${id}/appliquer`, { methode: 'POST', corps: {} }),
+  personnes: () => appel(`${P}/personnes`),
+  doublons: () => appel(`${P}/doublons`),
+  fusion: (garder, fondre) => appel(`${P}/fusion`, { methode: 'POST', corps: { garder, fondre, confirme: true } }),
+  synchroAirtable: () => appel(`${P}/synchro/airtable`, { methode: 'POST', corps: {} }),
+  synchroAgenda: () => appel(`${P}/synchro/agenda`, { methode: 'POST', corps: {} }),
+  reglages: () => appel(`${P}/reglages`),
+  majReglages: (r) => appel(`${P}/reglages`, { methode: 'PATCH', corps: r }),
+  journal: () => appel(`${P}/journal`),
+}
+
+/** Ouvre un document (facture, devis, rapport) dans un nouvel onglet : il est servi isolé (CSP sandbox). */
+export const ouvrirDocument = (chemin) => window.open(chemin, '_blank', 'noopener')
+
+export function telecharger({ fichier, nom }) {
+  const u = URL.createObjectURL(fichier)
+  const a = document.createElement('a')
+  a.href = u
+  a.download = nom || 'document'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(u), 5000)
+}
+
+/** QR code SVG → image (jamais injecté comme HTML). */
+export const qrEnImage = (svg) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
+
+export const euros = (n) => (Number(n) || 0).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })
+export const dateFr = (iso, opts = { day: 'numeric', month: 'long' }) => (iso ? new Date(iso.slice(0, 10) + 'T12:00:00Z').toLocaleDateString('fr-FR', { timeZone: 'UTC', ...opts }) : '')
+export const plusJours = (iso, n) => {
+  const d = new Date(iso + 'T12:00:00Z')
+  d.setUTCDate(d.getUTCDate() + n)
+  return d.toISOString().slice(0, 10)
+}

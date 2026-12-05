@@ -79,6 +79,7 @@ export function creerBrouillon(formationId) {
     alertes: [
       ...(lignes.some((l) => !l.prixUnitaire) ? ['Tarif manquant : saisis le taux (par heure, jour ou forfait) dans la formation.'] : []),
       ...(!client.nom ? ['Client à facturer manquant.'] : []),
+      ...((f.jours || []).some((j) => !j.absente && !j.heures && (!j.debut || !j.fin)) ? ['Horaires de certaines journées non renseignés : confirme-les (jamais supposés) avant d’émettre.'] : []),
       ...(!client.email ? ['Adresse de facturation manquante : je te la demanderai avant l’envoi.'] : []),
     ],
   })

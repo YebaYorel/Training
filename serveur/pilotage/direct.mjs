@@ -22,7 +22,9 @@ export function creerSalle(questionnaireId, mode = 'pilote') {
   let code
   do code = Array.from({ length: 6 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('')
   while (salles.has(code))
-  const s = { code, questionnaire: qst.id, titre: qst.titre, type: qst.type, mode: qst.type === 'quiz' ? mode : 'libre', etat: 'attente', index: -1, participants: new Map(), apprenants: new Set(), formateurs: new Set(), cree: Date.now() }
+  // Marque blanche (formation pour un autre centre) : aucun logo YEBA sur les téléphones
+  const marque = !lire('formation', qst.formation)?.marqueBlanche
+  const s = { code, questionnaire: qst.id, titre: qst.titre, type: qst.type, marque, mode: qst.type === 'quiz' ? mode : 'libre', etat: 'attente', index: -1, participants: new Map(), apprenants: new Set(), formateurs: new Set(), cree: Date.now() }
   salles.set(code, s)
   tracer('salle.creee', { code, questionnaire: qst.id, type: qst.type }, 'dirigeant')
   return resume(s)
@@ -45,7 +47,7 @@ function repartition(s, qst, i) {
 
 function etatPublic(s) {
   const qst = lire('questionnaire', s.questionnaire)
-  const base = { etat: s.etat, titre: s.titre, mode: s.mode, type: s.type, participants: s.participants.size }
+  const base = { etat: s.etat, titre: s.titre, mode: s.mode, type: s.type, marque: s.marque, participants: s.participants.size }
   if (s.mode === 'libre' && ['question'].includes(s.etat)) return { ...base, questionnaire: { questions: qst.questions.map((_, i) => questionPublique(qst, i)) } }
   if (s.etat === 'question') return { ...base, question: questionPublique(qst, s.index), ouverteA: s.ouverteA }
   if (s.etat === 'correction') {
@@ -62,7 +64,10 @@ function resume(s) {
 function diffuser(s) {
   const pub = `event: etat\ndata: ${JSON.stringify(etatPublic(s))}\n\n`
   for (const r of s.apprenants) r.write(pub)
-  const priv = `event: salle\ndata: ${JSON.stringify({ ...resume(s), detail: s.etat === 'question' || s.etat === 'correction' ? repartition(s, lire('questionnaire', s.questionnaire), s.index) : null })}\n\n`
+  // Flux formateur (session authentifiée) : question complète avec la bonne réponse, pour la projection
+  const qst = lire('questionnaire', s.questionnaire)
+  const enCours = s.mode === 'pilote' && (s.etat === 'question' || s.etat === 'correction')
+  const priv = `event: salle\ndata: ${JSON.stringify({ ...resume(s), total: qst.questions.length, question: enCours ? { ...qst.questions[s.index], numero: s.index + 1 } : null, detail: enCours ? repartition(s, qst, s.index) : null })}\n\n`
   for (const r of s.formateurs) r.write(priv)
 }
 
