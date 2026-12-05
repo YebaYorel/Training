@@ -54,3 +54,6 @@ donnees-pilotage/
 dist-pilotage/
 *.sqlite
 *.sqlite-*
+
+# Brouillons des agents YEBA (jamais versionnés : dépôt public)
+brouillons/

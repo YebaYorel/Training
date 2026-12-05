@@ -50,6 +50,7 @@ import { CarteInclinee, Compteur, Pitons, ReseauPitons, Reveal, TitreAnime } fro
 import { Parcours, Questions, Resultats, Reunion } from './experience.jsx'
 import Lanceur from './ifa/Lanceur.jsx'
 import Qualiopi, { Lecteur } from './qualiopi.jsx'
+import AvisStagiaires from './avis.jsx'
 import { DOCS_GOUVERNANCE } from './gouvernance-docs.js'
 import { slugFormation } from './liens.js'
 import Studio from './studio.jsx'
@@ -152,6 +153,7 @@ export default function App() {
         <Gouvernance />
         <Qualiopi />
         <Studio />
+        <AvisStagiaires />
         <Resultats />
         <APropos />
         <Reunion />

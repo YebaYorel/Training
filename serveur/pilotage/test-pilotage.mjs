@@ -188,6 +188,22 @@ test('journal de preuves intègre, fichiers statiques protégés contre la remon
   assert.equal(r.status, 404)
 })
 
+test('sauvegarde : copie complète et lisible, rotation des anciennes', async () => {
+  const { DatabaseSync } = await import('node:sqlite')
+  const { readdirSync } = await import('node:fs')
+  const cible = join(dossier, 'sauvegardes')
+  let chemin
+  for (let i = 0; i < 3; i++) {
+    chemin = db.sauvegarder(cible, 2)
+    await new Promise((r) => setTimeout(r, 5))
+  }
+  assert.equal(readdirSync(cible).length, 2, 'seules les 2 plus récentes sont gardées')
+  const copie = new DatabaseSync(chemin, { readOnly: true })
+  const n = copie.prepare('SELECT COUNT(*) AS n FROM objets WHERE type = ?').get('formation').n
+  copie.close()
+  assert.ok(n >= 2, 'les formations sont dans la sauvegarde')
+})
+
 test('déconnexion : la session ne vaut plus rien', async () => {
   await appel('/api/pilotage/deconnexion', { methode: 'POST' })
   assert.equal((await appel('/api/pilotage/tableau')).statut, 401)

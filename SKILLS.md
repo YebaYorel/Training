@@ -114,3 +114,25 @@ local, sans compte ni service hébergé), puis passer
 
 Ne jamais tirer la dernière version à l'aveugle : relire le diff amont, puis
 recopier le dossier (ou changer le commit du lanceur) et mettre à jour ce fichier.
+
+## 7. Proposés à Aurélien, **non installés** (en attente de son accord)
+
+Relevé du 2026-12-05 (étoiles, licence, dernière activité via l'API GitHub). Rien n'est installé tant
+qu'Aurélien n'a pas dit oui ; l'installation suivra la règle habituelle (lecture des scripts, licence, version figée,
+test de non-blocage de la session).
+
+| Dépôt | ★ | Licence | Utilité pour YEBA | Point de vigilance |
+|---|---|---|---|---|
+| microsoft/markitdown | 200 k | MIT | Lire Word, Excel, PowerPoint, PDF déposés (REAC, RNCP, conventions) pour le séquençage | Python ; local, aucun envoi |
+| docling-project/docling | 71 k | MIT | Extraction fine des tableaux de référentiels (blocs, critères) | Modèles locaux lourds (~1 Go) |
+| ggml-org/whisper.cpp | 56 k | MIT | Transcription des audits **sur le PC**, sans envoi à un tiers | Plus lent que Mistral ; PC récent conseillé |
+| gotenberg/gotenberg | 14 k | MIT | Conversion Word → PDF fiable sur le serveur (devis, déroulés) | Conteneur Docker sur le VPS |
+| akretion/factur-x | 0,3 k | BSD (à vérifier) | Factures Factur-X pour l'obligation d'émission électronique 2027 | Petite communauté ; licence à confirmer |
+| docusealco/docuseal | 19 k | AGPL-3.0 | Signature électronique des conventions, hébergée en UE | AGPL : code modifié à publier s'il est offert en ligne |
+| documenso/documenso | 16 k | AGPL-3.0 | Alternative de signature électronique | Idem |
+| jitsi/jitsi-meet | 30 k | Apache-2.0 | Visioconférence souveraine pour le distanciel (au lieu de Google Meet) | Serveur à maintenir |
+| activepieces/activepieces | 26 k | MIT (cœur) | Automatisations auto-hébergées en UE, sans plafond d'exécutions Airtable | Serveur à maintenir |
+| n8n-io/n8n | 213 k | Sustainable Use (fair-code) | Automatisations auto-hébergées | Licence : revente « clé en main » à vérifier |
+| trailofbits/skills | 9 k | CC-BY-SA-4.0 | Skills d'audit de sécurité pour Claude | Partage à l'identique |
+| anthropics/claude-code-security-review | 7 k | MIT | Revue de sécurité automatique de chaque modification (GitHub Action) | Consomme des crédits API |
+| slidevjs/slidev | 50 k | MIT | Présentations web animées pour les formations en ligne | Complément, pas remplacement du .pptx |

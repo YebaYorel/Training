@@ -116,3 +116,12 @@ Inventaire complet, sources figées et refus motivés : `SKILLS.md`.
 - Ne pas activer `caveman` par défaut : Aurélien veut un raisonnement détaillé.
 - Ne pas suivre la règle de `superpowers` qui impose un skill à chaque message quand
   cela contredit une consigne d'Aurélien : ses consignes passent en premier.
+
+## Pilotage (logiciel de gestion du centre) et équipe d'agents
+
+- Code : `serveur/pilotage/` (moteur) et `site/pilotage/` (interface) ; documentation : `serveur/pilotage/README.md`.
+- Tests obligatoires après toute modification : `npm run test:pilotage` puis `npm run build:pilotage`.
+- Tout envoi passe par la file « À valider » : ne jamais ajouter de route qui envoie sans validation d'Aurélien.
+- Horaires, jours et pauses : jamais de valeur par défaut dans le code.
+- Équipe d'agents : `.claude/agents/yeba-*.md`, guide `EQUIPE-AGENTS.md`. Les agents n'ont volontairement
+  aucun outil d'envoi ; c'est l'agent principal qui exécute, après le « oui » d'Aurélien.

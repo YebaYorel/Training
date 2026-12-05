@@ -9,8 +9,8 @@
 //                 toute modification a posteriori se détecte (verifierJournal). Preuve utile en audit Qualiopi.
 import { DatabaseSync } from 'node:sqlite'
 import { createHash, randomBytes } from 'node:crypto'
-import { mkdirSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { chmodSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 
 let db = null
 
@@ -34,6 +34,24 @@ export function ouvrir(chemin = process.env.PILOTAGE_BASE || 'donnees-pilotage/p
     );
   `)
   return db
+}
+
+/**
+ * Sauvegarde à chaud, cohérente (VACUUM INTO : copie compacte, sans bloquer le serveur), puis rotation.
+ * Les pièces (photos d'émargement, documents) sont dans PILOTAGE_FICHIERS : à copier aussi (voir README).
+ */
+export function sauvegarder(dossier = process.env.PILOTAGE_SAUVEGARDES || 'donnees-pilotage/sauvegardes', garder = 14) {
+  if (!db) throw new Error('Base non ouverte.')
+  mkdirSync(dossier, { recursive: true, mode: 0o700 })
+  const nom = `pilotage-${new Date().toISOString().replace(/[:.]/g, '-')}.sqlite`
+  const chemin = join(dossier, nom)
+  if (/['\0]/.test(chemin)) throw new Error('Chemin de sauvegarde invalide.')
+  db.exec(`VACUUM INTO '${chemin}'`)
+  chmodSync(chemin, 0o600)
+  const anciennes = readdirSync(dossier).filter((f) => /^pilotage-.*\.sqlite$/.test(f)).sort()
+  for (const f of anciennes.slice(0, Math.max(0, anciennes.length - garder))) rmSync(join(dossier, f))
+  tracer('sauvegarde', { fichier: nom })
+  return chemin
 }
 
 export function fermer() {

@@ -4,7 +4,8 @@
 // À héberger dans l'UE (VPS OVH ou Scaleway), derrière un proxy HTTPS (Caddy ou Nginx).
 //
 //   npm run pilotage -- init     → génère la phrase de passe hachée, le secret 2FA et le secret de signature
-//   npm run pilotage             → démarre le serveur (port 8788 par défaut)
+//   npm run pilotage             → démarre le serveur (port 8788 par défaut), sauvegarde automatique toutes les 24 h
+//   npm run pilotage -- sauvegarde → sauvegarde immédiate de la base (14 dernières conservées)
 import { createServer } from 'node:http'
 import { createInterface } from 'node:readline/promises'
 import { randomBytes } from 'node:crypto'
@@ -51,6 +52,20 @@ export function demarrerPilotage(port = PORT, hote = E.HOTE || '127.0.0.1') {
   serveur.headersTimeout = 10000
   serveur.requestTimeout = 0 // flux en direct (SSE) et segments audio : délais gérés route par route
   serveur.timeout = 0
+  // Sauvegarde quotidienne (et une au démarrage) : un centre d'une personne ne peut pas perdre ses preuves Qualiopi
+  if (E.PILOTAGE_BASE !== ':memory:' && E.PILOTAGE_SAUVEGARDE_AUTO !== '0') {
+    const sauver = () => {
+      try {
+        db.sauvegarder()
+      } catch (e) {
+        console.error('[pilotage] sauvegarde impossible :', e.message)
+      }
+    }
+    sauver()
+    const minuterie = setInterval(sauver, 24 * 3600 * 1000)
+    minuterie.unref()
+    serveur.on('close', () => clearInterval(minuterie))
+  }
   return new Promise((ok) => serveur.listen(port, hote, () => ok(serveur)))
 }
 
@@ -72,6 +87,11 @@ async function initialiser() {
 
 if (process.argv[1]?.endsWith('serveur-pilotage.mjs')) {
   if (process.argv[2] === 'init') await initialiser()
+  else if (process.argv[2] === 'sauvegarde') {
+    db.ouvrir()
+    console.log('Sauvegarde : ' + db.sauvegarder(process.argv[3]))
+    db.fermer()
+  }
   else
     demarrerPilotage().then(() =>
       console.log(`Pilotage YEBA sur le port ${PORT} — IA ${E.MISTRAL_API_KEY ? 'active' : 'non configurée'}, e-mails ${E.BREVO_API_KEY ? 'Brevo' : 'fichiers .eml'}, agenda ${E.AGENDA_ICS_URL ? 'branché' : 'non branché'}.`),

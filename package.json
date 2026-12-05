@@ -21,7 +21,8 @@
     "build:tout": "npm run build && npm run build:studio",
     "build:client": "vite build --config vite.espace.config.js --mode client",
     "verifier": "node site/scripts/verifier-publication.mjs",
-    "publier": "npm run build && npm run build:studio && node site/scripts/verifier-publication.mjs --strict"
+    "publier": "node site/scripts/pilotage-sync.mjs && npm run build && npm run build:studio && node site/scripts/verifier-publication.mjs --strict",
+    "sync:resultats": "node site/scripts/pilotage-sync.mjs"
   },
   "repository": {
     "type": "git",

@@ -1302,3 +1302,36 @@ html.intro-active, html.intro-active body { overflow: hidden; }
 .pied-formations h2 { font-size: 1.1rem; color: var(--or); margin-bottom: 12px; }
 .pied-formations ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 24px; }
 .pied-formations a { display: inline-flex; align-items: center; min-height: 44px; color: #fff; font-weight: 700; }
+
+/* ---------- La parole à nos stagiaires (indicateurs + avis défilants) ---------- */
+.avis { padding-block: 90px; overflow: hidden; position: relative; }
+.avis::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 60% 50% at 80% 0%, rgba(27, 58, 107, 0.7), transparent 70%); pointer-events: none; }
+.avis > * { position: relative; }
+.avis-chiffres { list-style: none; padding: 0; margin: 36px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 18px; }
+.avis-chiffres li { border: 1px solid rgba(201, 171, 76, 0.35); border-radius: var(--rayon); padding: 22px; background: rgba(255, 255, 255, 0.04); display: flex; flex-direction: column; gap: 4px; }
+.avis-chiffres .avis-titre { font-family: var(--titre); text-transform: uppercase; letter-spacing: 0.12em; font-size: 0.8rem; color: var(--or); font-weight: 700; }
+.avis-chiffres strong { font-family: var(--titre); font-size: clamp(2.6rem, 5vw, 3.4rem); color: #fff; line-height: 1.05; font-weight: 800; }
+.avis-chiffres strong small { font-size: 0.5em; color: var(--or); margin-left: 4px; }
+.avis-chiffres span { color: var(--texte-sombre); font-size: 1.02rem; }
+.avis-chiffres .avis-base { font-size: 0.9rem; opacity: 0.85; }
+.avis-note { margin-top: 14px; font-size: 0.95rem; color: var(--texte-sombre); }
+.avis-defile { margin-top: 48px; }
+.avis-commande { display: flex; justify-content: flex-end; margin-bottom: 14px; }
+.avis-commande button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 18px; border-radius: 999px; border: 2px solid rgba(255, 255, 255, 0.55); background: transparent; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.avis-commande button:focus-visible { outline: 3px solid var(--or); outline-offset: 3px; }
+.avis-piste { display: flex; width: max-content; mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); animation: avis-defiler var(--duree, 40s) linear infinite; }
+.avis-defile:hover .avis-piste, .avis-defile:focus-within .avis-piste, .avis-defile.en-pause .avis-piste { animation-play-state: paused; }
+.avis-bande { list-style: none; margin: 0; padding: 0 0 0 22px; display: flex; gap: 22px; }
+.avis-carte { margin: 0; width: min(380px, 78vw); height: 100%; box-sizing: border-box; padding: 26px 26px 22px; border-radius: var(--rayon); background: linear-gradient(160deg, var(--bleu) 0%, var(--bleu-abysse) 100%); border: 1px solid rgba(201, 171, 76, 0.3); box-shadow: var(--ombre); display: flex; flex-direction: column; gap: 14px; }
+.avis-guillemet { color: var(--or); }
+.avis-carte blockquote { margin: 0; color: #fff; font-size: 1.1rem; line-height: 1.55; flex: 1; }
+.avis-carte figcaption { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid rgba(201, 171, 76, 0.3); padding-top: 12px; }
+.avis-carte figcaption strong { color: var(--or); font-family: var(--titre); }
+.avis-carte figcaption span { color: var(--texte-sombre); font-size: 0.92rem; }
+@keyframes avis-defiler { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .avis-piste { animation: none; width: auto; overflow-x: auto; mask-image: none; padding-bottom: 10px; scroll-snap-type: x mandatory; }
+  .avis-piste > .avis-bande[aria-hidden='true'] { display: none; }
+  .avis-bande li { scroll-snap-align: start; }
+  .avis-commande { display: none; }
+}
