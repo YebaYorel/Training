@@ -1,6 +1,6 @@
 # L'équipe d'agents de YEBA FORMATIONS
 
-Treize agents spécialisés, définis dans `.claude/agents/`, travaillent **uniquement** pour YEBA FORMATIONS.
+Quatorze agents spécialisés, définis dans `.claude/agents/`, travaillent **uniquement** pour YEBA FORMATIONS.
 Chacun porte 30 ans d'expérience dans son métier et des compétences transversales acquises en chemin.
 
 | Agent | Rôle | Peut écrire des brouillons |
@@ -17,6 +17,7 @@ Chacun porte 30 ans d'expérience dans son métier et des compétences transvers
 | `yeba-ingenieur-pedagogique` | Référentiel → programme, Bloom, Bruner, évaluations | oui |
 | `yeba-product-builder` | Automatisations, IA, offres d'implémentation | oui |
 | `yeba-communication-marketing` | LinkedIn, Instagram, Brevo, SEO et GEO | oui |
+| `yeba-reseaux-sociaux` | Posts LinkedIn, Instagram, Facebook, TikTok, Snapchat, adaptés à chaque réseau | oui |
 | `yeba-developpeur-web` | Code du Pilotage et du site, sécurité | oui (code) |
 
 ## Comment les solliciter

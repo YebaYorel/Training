@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Building2, Globe, MessageSquareQuote, Plug, EyeOff, Eye, QrCode, Download, RefreshCw } from 'lucide-react'
+import { Building2, Globe, MessageSquareQuote, Plug, EyeOff, Eye, QrCode, Download, RefreshCw, Landmark, Accessibility, ScrollText } from 'lucide-react'
 import { api, qrPng, qrSvg } from './api.js'
 import { Chargement, Erreur, Champ, useAction, useCharger, Loi } from './ui.jsx'
 
@@ -54,11 +54,27 @@ export default function Reglages({ services }) {
       <section className="carte">
         <div className="carte-titre"><h2><Building2 aria-hidden /> Mentions des factures et devis</h2></div>
         <div className="grille g2">
-          {[['nom', 'Raison sociale'], ['adresse', 'Adresse du siège *'], ['email', 'E-mail de facturation'], ['iban', 'IBAN (affiché sur les factures)'], ['siret', 'SIRET'], ['nda', 'Déclaration d’activité'], ['qualiopi', 'Certificat Qualiopi']].map(([k, l]) => (
+          {[['nom', 'Raison sociale'], ['adresse', 'Adresse du siège *'], ['email', 'E-mail de contact et de facturation (une adresse qui fonctionne)'], ['iban', 'IBAN (affiché sur les factures)'], ['siret', 'SIRET'], ['nda', 'Déclaration d’activité'], ['qualiopi', 'Certificat Qualiopi']].map(([k, l]) => (
             <Champ key={k} label={l} id={'rg-' + k}><input id={'rg-' + k} type="text" value={v.vendeur[k] || ''} onChange={(e) => setV({ ...v, vendeur: { ...v.vendeur, [k]: e.target.value } })} /></Champ>
           ))}
           <Champ label="Délai de paiement (jours)" id="rg-delai" aide="30 jours maximum par défaut entre professionnels (c. com. L.441-10)."><input id="rg-delai" type="number" min="0" max="60" value={v.delaiPaiementJours} onChange={(e) => setV({ ...v, delaiPaiementJours: Number(e.target.value) })} /></Champ>
         </div>
+      </section>
+      <section className="carte">
+        <div className="carte-titre"><h2><Landmark aria-hidden /> Organisme de formation : mentions des documents de session</h2><Loi>Art. D.6353-1, L.6353-4, L.6352-1 c. trav.</Loi></div>
+        <p className="aide-texte">Repris dans la convention, le contrat, la convocation, le livret d’accueil, l’attestation et le certificat de réalisation. Un champ vide apparaît « à compléter » sur le document et bloque son envoi.</p>
+        <div className="grille g2">
+          {[['representant', 'Représentant légal (Prénom NOM) *', 'Signe la convention au nom de l’organisme.'], ['qualite', 'Qualité du représentant', 'Ex. « Gérant », « Président »'], ['telephone', 'Téléphone de contact', ''], ['ville', 'Ville (« Fait à … »)', ''], ['referentHandicap', 'Référent handicap (nom) *', 'RNQ ind. 26 : indiqué sur la convocation et le livret.'], ['referentContact', 'Contact du référent handicap', 'Téléphone ou e-mail'], ['mediateur', 'Médiateur de la consommation (nom et site)', 'Obligatoire si des particuliers paient eux-mêmes (art. L.612-1 c. consommation).'], ['plateformeAgreee', 'Plateforme agréée de facturation électronique', 'Réception obligatoire depuis le 1er septembre 2026.']].map(([k, l, a]) => (
+            <Champ key={k} label={l} id={'rg-' + k} aide={a || undefined}><input id={'rg-' + k} type="text" value={v.vendeur[k] || ''} onChange={(e) => setV({ ...v, vendeur: { ...v.vendeur, [k]: e.target.value } })} /></Champ>
+          ))}
+        </div>
+        <Champ label="Diplômes, titres et références du formateur" id="rg-titres" aide="Mention du contrat (art. L.6353-4, 4°) ; justificatifs à garder pour l’audit (RNQ ind. 21)."><textarea id="rg-titres" maxLength={1500} value={v.vendeur.titresFormateur || ''} onChange={(e) => setV({ ...v, vendeur: { ...v.vendeur, titresFormateur: e.target.value } })} /></Champ>
+        <Champ label="Conditions financières en cas d’abandon ou de cessation anticipée" id="rg-abandon" aide="Mention du contrat avec un particulier, à peine de nullité (art. L.6353-4, 5°). En cas de force majeure, seules les prestations effectivement dispensées sont dues (art. L.6353-7)."><textarea id="rg-abandon" maxLength={2000} value={v.vendeur.conditionsAbandon || ''} onChange={(e) => setV({ ...v, vendeur: { ...v.vendeur, conditionsAbandon: e.target.value } })} /></Champ>
+      </section>
+      <section className="carte">
+        <div className="carte-titre"><h2><ScrollText aria-hidden /> Règlement intérieur</h2><Loi>Art. L.6352-3 à L.6352-5 et R.6352-1 s. c. trav.</Loi></div>
+        <p className="aide-texte">Obligatoire pour tout organisme de formation : hygiène et sécurité, discipline et sanctions, garanties de procédure, représentation des stagiaires (actions de plus de 500 heures). Joint automatiquement au livret d’accueil. <Accessibility size={16} aria-hidden /> Écrivez des phrases courtes : le livret est aussi proposé en grands caractères et en lecture à voix haute.</p>
+        <Champ label="Texte du règlement intérieur" id="rg-ri"><textarea id="rg-ri" style={{ minHeight: 220 }} maxLength={20000} value={v.vendeur.reglementInterieur || ''} onChange={(e) => setV({ ...v, vendeur: { ...v.vendeur, reglementInterieur: e.target.value } })} /></Champ>
       </section>
       <section className="carte">
         <div className="carte-titre"><h2><Globe aria-hidden /> Résultats publiés sur le site</h2><Loi>Qualiopi : indicateur 2</Loi></div>

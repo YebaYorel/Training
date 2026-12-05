@@ -44,6 +44,21 @@ function automatiques(date, auj) {
   for (const fa of lister('facture', (x) => ['emise', 'partielle'].includes(x.statut) && x.echeance && x.echeance < date)) {
     if (date === auj) ajouter(`facture:${fa.id}:relance`, `Facture ${fa.numero} échue (${fa.client?.nom || ''}) : relance à valider`, { priorite: 'haute', lien: { module: 'factures', id: fa.id } })
   }
+  // Dossiers OPCO : relance prévue, ou dossier à déposer à moins de 30 jours du début
+  for (const pec of lister('priseEnCharge', (p) => !['payee', 'refusee'].includes(p.statut))) {
+    const f = lire('formation', pec.formation)
+    const lienPec = { module: 'administratif', id: pec.id }
+    if (pec.prochaineRelance && (pec.prochaineRelance === date || (date === auj && pec.prochaineRelance < auj))) ajouter(`pec:${pec.id}:relance:${pec.prochaineRelance}`, `Relancer ${pec.opco} — dossier ${pec.numero || 'sans numéro'} (${f?.intitule || ''})`, { priorite: 'haute', lien: lienPec })
+    const { debut } = f ? bornes(f) : {}
+    if (pec.statut === 'a_deposer' && debut && date === auj && debut <= plus(auj, 30)) ajouter(`pec:${pec.id}:depot`, `Déposer la demande de prise en charge ${pec.opco} — ${f.intitule} (début le ${debut})`, { priorite: 'haute', lien: lienPec })
+  }
+  if (date === auj) {
+    for (const sig of lister('signature', (x) => x.statut === 'a_signer' && x.expire > Date.now() && Date.parse(x.cree || 0) < Date.now() - 7 * 86400000)) ajouter(`signature:${sig.id}:relance`, `Signature en attente depuis plus de 7 jours : ${sig.titre}`, { lien: { module: 'formations', id: sig.formation } })
+    const ins = lister('inscription', (x) => x.statut === 'a_traiter').length
+    if (ins) ajouter('inscriptions', `${ins} demande(s) d’inscription en ligne à traiter`, { priorite: 'haute', lien: { module: 'inscriptions' } })
+    const rec = lister('registre', (x) => x.nature === 'reclamation' && !['traitee', 'close'].includes(x.statut)).length
+    if (rec) ajouter('reclamations', `${rec} réclamation(s) à traiter (indicateur 31)`, { priorite: 'haute', lien: { module: 'qualite' } })
+  }
   const attente = lister('envoi', (e) => e.statut === 'a_valider').length
   if (attente && date === auj) ajouter('envois', `${attente} envoi(s) attendent ton accord`, { priorite: 'haute', lien: { module: 'validations' } })
   for (const ev of lister('agenda', (e) => e.date === date)) ajouter('agenda:' + ev.id, `${ev.heure ? ev.heure + ' — ' : ''}${ev.titre}`, { agenda: true })

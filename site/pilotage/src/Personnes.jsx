@@ -35,7 +35,7 @@ export default function Personnes({ aller }) {
           <h2><Users aria-hidden /> {personnes.length} fiche{personnes.length > 1 ? 's' : ''}</h2>
           <div style={{ position: 'relative', minWidth: 260 }}><Search size={18} style={{ position: 'absolute', left: 12, top: 14, color: 'var(--gris)' }} aria-hidden /><input type="search" aria-label="Rechercher un stagiaire" placeholder="Rechercher…" value={q} onChange={(e) => setQ(e.target.value)} style={{ paddingLeft: 38 }} /></div>
         </div>
-        <div className="defilement"><table>
+        <div className="defilement" tabIndex={0} role="region" aria-label="Tableau (faire défiler horizontalement si besoin)"><table>
           <thead><tr><th>Nom</th><th>E-mail</th><th>Téléphone</th><th>Entreprise</th><th>Formations</th></tr></thead>
           <tbody>{liste.map((x) => (
             <tr key={x.id}><td><strong>{x.nom}</strong></td><td>{x.email}</td><td>{x.telephone}</td><td>{x.entreprise}</td>

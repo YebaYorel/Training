@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { BookOpenCheck, CalendarCheck2, FileSignature, Mic, Receipt, ScrollText, Send, Settings, ShieldCheck, Users, LogOut, KeyRound, Loader2 } from 'lucide-react'
+import { BookOpenCheck, CalendarCheck2, FileSignature, Mic, Receipt, ScrollText, Send, Settings, ShieldCheck, Users, LogOut, KeyRound, Loader2, Menu, X, ClipboardCheck, Landmark, Inbox, Stethoscope, Bot } from 'lucide-react'
 import logo from '../../public/media/logo-yeba.png'
 import { api, quandDeconnecte } from './api.js'
 import { Chargement, Erreur, useCharger } from './ui.jsx'
@@ -12,15 +12,26 @@ import Sequencage from './Sequencage.jsx'
 import Personnes from './Personnes.jsx'
 import Reglages from './Reglages.jsx'
 import Journal from './Journal.jsx'
+import Qualite from './Qualite.jsx'
+import Administratif from './Administratif.jsx'
+import Inscriptions from './Inscriptions.jsx'
+import Diagnostic from './Diagnostic.jsx'
+import Projets from './Projets.jsx'
+import { BarreAccessibilite } from './Accessibilite.jsx'
 
 const MODULES = [
   { cle: 'tableau', titre: 'Aujourd’hui', icone: CalendarCheck2, C: Tableau },
   { cle: 'formations', titre: 'Formations', icone: BookOpenCheck, C: Formations },
   { cle: 'validations', titre: 'À valider', icone: Send, C: Validations },
+  { cle: 'inscriptions', titre: 'Inscriptions', icone: Inbox, C: Inscriptions },
   { cle: 'factures', titre: 'Factures', icone: Receipt, C: Factures },
+  { cle: 'administratif', titre: 'Administratif', icone: Landmark, C: Administratif },
+  { cle: 'qualite', titre: 'Qualité', icone: ClipboardCheck, C: Qualite },
   { cle: 'audits', titre: 'Audits & devis', icone: Mic, C: Audits },
   { cle: 'sequencage', titre: 'Séquençage', icone: FileSignature, C: Sequencage },
   { cle: 'personnes', titre: 'Stagiaires', icone: Users, C: Personnes },
+  { cle: 'diagnostic', titre: 'Diagnostic', icone: Stethoscope, C: Diagnostic },
+  { cle: 'projets', titre: 'Projets (agents IA)', icone: Bot, C: Projets },
   { cle: 'reglages', titre: 'Réglages', icone: Settings, C: Reglages },
   { cle: 'journal', titre: 'Journal de preuves', icone: ScrollText, C: Journal },
 ]
@@ -78,6 +89,7 @@ export default function App() {
   const [module, setModule] = useState(() => (location.hash.slice(1).split('/')[0] || 'tableau'))
   const [cible, setCible] = useState(() => location.hash.slice(1).split('/')[1] || null)
   const [compteur, setCompteur] = useState(0)
+  const [menuOuvert, setMenuOuvert] = useState(false)
   const deconnecte = useCallback(() => etat.recharger(), [etat.recharger])
   useEffect(() => quandDeconnecte(deconnecte), [deconnecte])
   useEffect(() => {
@@ -85,10 +97,20 @@ export default function App() {
       const [m, c] = location.hash.slice(1).split('/')
       setModule(m || 'tableau')
       setCible(c || null)
+      setMenuOuvert(false)
+      // Accessibilité : après un changement d'écran, le focus va au contenu (lecteurs d'écran, clavier)
+      requestAnimationFrame(() => document.getElementById('contenu')?.focus({ preventScroll: true }))
+      scrollTo(0, 0)
     }
     addEventListener('hashchange', surHash)
     return () => removeEventListener('hashchange', surHash)
   }, [])
+  useEffect(() => {
+    if (!menuOuvert) return
+    const echap = (e) => e.key === 'Escape' && setMenuOuvert(false)
+    document.addEventListener('keydown', echap)
+    return () => document.removeEventListener('keydown', echap)
+  }, [menuOuvert])
   useEffect(() => {
     if (!etat.donnees?.connecte) return
     const rafraichir = () => api.tableau().then((t) => setCompteur(t.envoisAValider)).catch(() => {})
@@ -105,9 +127,20 @@ export default function App() {
     location.hash = c ? `${m}/${c}` : m
   }
   const M = MODULES.find((x) => x.cle === module) || MODULES[0]
+  document.title = `${M.titre} — Pilotage`
   return (
-    <div className="coque">
-      <nav className="menu" aria-label="Modules">
+    <div className={'coque' + (menuOuvert ? ' menu-ouvert' : '')}>
+      <a className="aller-contenu" href="#contenu" onClick={(e) => { e.preventDefault(); document.getElementById('contenu')?.focus() }}>Aller au contenu</a>
+      <header className="barre-mobile">
+        <button className="bouton discret" aria-expanded={menuOuvert} aria-controls="menu-principal" onClick={() => setMenuOuvert(!menuOuvert)}>
+          {menuOuvert ? <X aria-hidden /> : <Menu aria-hidden />} <span>{menuOuvert ? 'Fermer' : 'Menu'}</span>
+          {!menuOuvert && compteur > 0 && <span className="pastille" aria-label={`${compteur} envoi(s) à valider`}>{compteur}</span>}
+        </button>
+        <strong className="titre-mobile">{M.titre}</strong>
+        <img src={logo} alt="YEBA FORMATIONS" className="logo-mobile" />
+      </header>
+      {menuOuvert && <div className="voile" aria-hidden onClick={() => setMenuOuvert(false)} />}
+      <nav className="menu" id="menu-principal" aria-label="Modules">
         <div className="menu-marque">
           <img src={logo} alt="" />
           <div>
@@ -116,7 +149,7 @@ export default function App() {
           </div>
         </div>
         {MODULES.map(({ cle, titre, icone: I }) => (
-          <button key={cle} aria-current={cle === M.cle ? 'page' : undefined} onClick={() => aller(cle)}>
+          <button key={cle} aria-current={cle === M.cle ? 'page' : undefined} onClick={() => { setMenuOuvert(false); aller(cle) }}>
             <I size={20} aria-hidden /> {titre}
             {cle === 'validations' && compteur > 0 && <span className="pastille" aria-label={`${compteur} en attente`}>{compteur}</span>}
           </button>
@@ -127,9 +160,12 @@ export default function App() {
           </button>
         </div>
       </nav>
-      <main className="contenu" id="contenu">
-        <M.C cible={cible} aller={aller} services={etat.donnees.services} referentiels={etat.donnees} />
-      </main>
+      <div className="colonne">
+        <BarreAccessibilite />
+        <main className="contenu" id="contenu" tabIndex={-1}>
+          <M.C cible={cible} aller={aller} services={etat.donnees.services} referentiels={etat.donnees} />
+        </main>
+      </div>
     </div>
   )
 }

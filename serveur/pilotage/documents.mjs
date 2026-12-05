@@ -9,14 +9,14 @@ import { html as h } from './securite.mjs'
 const eur = (n) => (Number(n) || 0).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })
 const dfr = (iso) => (iso ? new Date(iso + 'T12:00:00Z').toLocaleDateString('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }) : '')
 
-function page(titre, corps, { marque = true, pied = '' } = {}) {
+export function page(titre, corps, { marque = true, pied = '', gros = false, entete = '' } = {}) {
   return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${h(titre)}</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 @page{size:A4;margin:16mm 15mm 18mm}
 *{box-sizing:border-box}body{font-family:Inter,Arial,sans-serif;color:#121212;font-size:11.5pt;line-height:1.5;margin:0}
 h1,h2,h3{font-family:Montserrat,Arial,sans-serif;color:#1B3A6B;margin:.2em 0 .4em}h1{font-size:20pt}h2{font-size:14pt;border-bottom:2px solid #C9AB4C;padding-bottom:3px;margin-top:1.2em}h3{font-size:12pt}
-.bandeau{background:#1B3A6B;color:#fff;padding:14px 18px;border-radius:10px;display:flex;justify-content:space-between;align-items:center}
+.bandeau{background:#1B3A6B;color:#fff;padding:14px 18px;border-radius:10px;display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:space-between;align-items:center}
 .bandeau strong{font-family:Montserrat,Arial,sans-serif;font-size:15pt;letter-spacing:.04em}.bandeau .or{color:#C9AB4C}
 table{width:100%;border-collapse:collapse;margin:.6em 0}th,td{border:1px solid #cfd6e2;padding:7px 9px;text-align:left;vertical-align:top}
 th{background:#1B3A6B;color:#fff;font-weight:600}td.n,th.n{text-align:right;white-space:nowrap}
@@ -25,11 +25,17 @@ th{background:#1B3A6B;color:#fff;font-weight:600}td.n,th.n{text-align:right;whit
 .kpi div{background:#1B3A6B;color:#fff;border-radius:10px;padding:10px;text-align:center}.kpi b{display:block;font-size:20pt;color:#C9AB4C;font-family:Montserrat,Arial}
 .barre{background:#e2e7ef;border-radius:6px;height:14px;overflow:hidden}.barre i{display:block;height:100%;background:#1B3A6B}
 .alerte{background:#fde7e6;border-left:5px solid #a3262a;padding:8px 12px;border-radius:6px}.ok{background:#e3f3ea;border-left:5px solid #1e7a4c;padding:8px 12px;border-radius:6px}
+${gros ? 'body{font-size:15pt;line-height:1.6}h1{font-size:26pt}h2{font-size:19pt}h3{font-size:16pt}footer,.mentions{font-size:12pt}' : ''}
+.neutre{background:#f1f3f6;color:#121212;padding:14px 18px;border-radius:10px;border-left:6px solid #121212}.neutre strong{font-size:15pt}
+.manque{background:#fde7e6;color:#7a1212;border:2px dashed #a3262a;border-radius:4px;padding:0 4px;font-weight:700}
+.signature{border:2px solid #1B3A6B;border-radius:10px;padding:10px 14px;margin-top:1em;page-break-inside:avoid}.cases span{display:inline-block;margin-right:18px}
 blockquote{margin:.4em 0;padding:6px 12px;border-left:4px solid #C9AB4C;background:#f7f5ee}
 footer{margin-top:2em;font-size:9pt;color:#4a5870;border-top:1px solid #cfd6e2;padding-top:6px}
 </style></head><body>
-${marque ? '<div class="bandeau"><strong>YEBA <span class="or">FORMATIONS</span></strong><span>Organisme de formation certifié Qualiopi</span></div>' : ''}
+${marque ? '<header class="bandeau"><strong>YEBA <span class="or">FORMATIONS</span></strong><span>Organisme de formation certifié Qualiopi</span></header>' : entete ? `<header class="neutre"><strong>${h(entete)}</strong></header>` : ''}
+<main>
 ${corps}
+</main>
 <footer>${pied}</footer></body></html>`
 }
 

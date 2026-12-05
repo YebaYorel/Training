@@ -15,7 +15,7 @@ export const VENDEUR_DEFAUT = {
   ndaRegion: 'La Réunion',
   qualiopi: '25FOR02027.1',
   adresse: '[Adresse du siège à compléter dans Réglages]',
-  email: 'contact@yebaformations.re',
+  email: '', // contact@yebaformations.re n'est pas actif (5 déc. 2026) : à renseigner dans Réglages
   iban: '',
   tva: 'TVA non applicable, art. 293 B du CGI',
 }

@@ -56,6 +56,31 @@ export function modeleFroid(f) {
   ]
 }
 
+/** Indicateur 30 : appréciation de l'ENTREPRISE (employeur, commanditaire) — pas seulement des stagiaires. */
+export function modeleEntreprise(f) {
+  return [
+    q('global', 'echelle', 'Globalement, êtes-vous satisfait(e) de la formation achetée ?', { options: ECHELLE5, indicateur: 'satisfaction' }),
+    q('besoin', 'echelle', 'La formation a-t-elle répondu au besoin exprimé au départ ?', { options: ECHELLE5, indicateur: 'objectifs' }),
+    q('organisation', 'echelle', 'Organisation : documents reçus à temps, convocation, échanges', { options: ECHELLE5 }),
+    q('changements', 'echelle', 'Constatez-vous des changements dans le travail des personnes formées ?', { options: ['Aucun', 'Peu', 'Quelques-uns', 'Nets', 'Très nets'], indicateur: 'impact' }),
+    q('exemple', 'texte', 'Un exemple concret de changement observé', { facultatif: true }),
+    q('ameliorer', 'texte', 'Ce que nous devrions améliorer', { facultatif: true }),
+    q('nouveau', 'texte', 'Un autre besoin de formation dans votre équipe ?', { facultatif: true }),
+    q('nps', 'nps', 'Recommanderiez-vous l’organisme à une autre entreprise ?', { indicateur: 'recommandation' }),
+  ]
+}
+
+/** Indicateur 30 : appréciation du FINANCEUR (OPCO, collectivité, France Travail…). Questions factuelles, sans donnée personnelle. */
+export function modeleFinanceur(f) {
+  return [
+    q('global', 'echelle', 'Globalement, êtes-vous satisfait(e) de la collaboration avec l’organisme ?', { options: ECHELLE5, indicateur: 'satisfaction' }),
+    q('pieces', 'echelle', 'Les pièces (convention, programme, émargements, certificat de réalisation) étaient-elles complètes et à temps ?', { options: ECHELLE5 }),
+    q('facturation', 'echelle', 'La facturation était-elle claire et conforme ?', { options: ECHELLE5 }),
+    q('reactivite', 'echelle', 'Réactivité de l’organisme à vos demandes', { options: ECHELLE5 }),
+    q('ameliorer', 'texte', 'Ce que nous devrions améliorer', { facultatif: true }),
+  ]
+}
+
 /** Quiz : questions fournies (ou issues du séquençage), chacune avec la bonne réponse et l'explication. */
 export function normaliserQuiz(questions = []) {
   return questions.slice(0, 40).map((x, i) => ({
@@ -69,10 +94,11 @@ export function normaliserQuiz(questions = []) {
   }))
 }
 
-export const TITRES = { positionnement: 'Questionnaire de positionnement', quiz: 'Quiz', chaud: 'Évaluation à chaud', froid: 'Évaluation à froid (J+30)' }
+export const TITRES = { positionnement: 'Questionnaire de positionnement', quiz: 'Quiz', chaud: 'Évaluation à chaud', froid: 'Évaluation à froid (J+30)', entreprise: 'Appréciation de l’entreprise', financeur: 'Appréciation du financeur' }
+const MODELES = { positionnement: modelePositionnement, chaud: modeleChaud, froid: modeleFroid, entreprise: modeleEntreprise, financeur: modeleFinanceur }
 
 export function creerQuestionnaire(formation, type, questions) {
-  const qs = type === 'positionnement' ? modelePositionnement(formation) : type === 'chaud' ? modeleChaud(formation) : type === 'froid' ? modeleFroid(formation) : normaliserQuiz(questions)
+  const qs = MODELES[type] ? MODELES[type](formation) : normaliserQuiz(questions)
   return enregistrer('questionnaire', {
     id: nouvelId('qst_'),
     formation: formation.id,

@@ -236,6 +236,145 @@ test('sauvegarde : copie complète et lisible, rotation des anciennes', async ()
   assert.ok(n >= 2, 'les formations sont dans la sauvegarde')
 })
 
+test('documents de session : rien d’inventé, signature électronique avec preuve, espace stagiaire', async () => {
+  // Sans adresse ni représentant : le document s'affiche avec « à compléter » et la signature est refusée
+  const brut = await appel(`/api/pilotage/formations/${fpa.id}/documents/convention`)
+  assert.equal(brut.statut, 200)
+  assert.match(brut.entetes.get('content-security-policy'), /sandbox/)
+  assert.match(brut.corps.toString(), /à compléter/)
+  assert.equal((await appel(`/api/pilotage/formations/${fpa.id}/signatures`, { methode: 'POST', corps: { document: 'convention' } })).statut, 409)
+  // Réglages et fiche complétés
+  assert.equal((await appel('/api/pilotage/reglages', { methode: 'PATCH', corps: { vendeur: { email: 'pas-une-adresse' } } })).statut, 400)
+  await appel('/api/pilotage/reglages', { methode: 'PATCH', corps: { vendeur: { adresse: '9 rue Test, 97490 Sainte-Clotilde', representant: 'Aurélien LUMEKA', qualite: 'dirigeant', email: 'test@exemple.re', telephone: '0262 00 00 00', ville: 'Sainte-Clotilde', referentHandicap: 'Aurélien LUMEKA', reglementInterieur: 'Article 1 — Santé et sécurité.\n\nArticle 2 — Discipline.' } } })
+  await appel(`/api/pilotage/formations/${fpa.id}`, { methode: 'PATCH', corps: { lieu: 'Salle Test, Saint-Denis', contenu: 'Séquences 1 à 4', moyens: 'Vidéoprojecteur, études de cas', client: { nom: 'Entreprise Test', adresse: '1 rue Client, 97400 Saint-Denis', contact: 'Mme Payet', email: 'compta@test.re' } } })
+  const det = (await appel(`/api/pilotage/formations/${fpa.id}`)).corps
+  const conv = det.documents.find((d) => d.type === 'convention')
+  assert.deepEqual(conv.manques, [])
+  assert.ok(!det.documents.some((d) => d.type === 'certificat'), 'certificat seulement si financeur public')
+  const kevin = det.personnes[0]
+
+  // Signature : demande → file « À valider » → lien signé → signature → pièce cochée → preuve
+  const dem = await appel(`/api/pilotage/formations/${fpa.id}/signatures`, { methode: 'POST', corps: { document: 'convention' } })
+  assert.equal(dem.statut, 201)
+  assert.equal(dem.corps.envoi.statut, 'a_valider', 'rien ne part sans validation')
+  const jeton = /\/p\/\?s=(\S+)/.exec(dem.corps.envoi.corps)[1]
+  const vue = await appel(`/p/api/signature/${encodeURIComponent(jeton)}`, { sansCookie: true })
+  assert.equal(vue.corps.statut, 'a_signer')
+  assert.equal(vue.corps.signataire, 'Mme Payet')
+  const doc = await appel(`/p/doc/s/${encodeURIComponent(jeton)}`, { sansCookie: true })
+  assert.equal(doc.statut, 200, JSON.stringify(doc.corps))
+  assert.match(doc.corps.toString(), /Convention de formation professionnelle/)
+  assert.equal((await appel(`/p/api/signature/${encodeURIComponent(jeton)}`, { methode: 'POST', corps: { nom: 'Quelqu’un d’autre', lu: true, accepte: true }, sansCookie: true, sansCsrf: true })).statut, 400)
+  assert.equal((await appel(`/p/api/signature/${encodeURIComponent(jeton)}`, { methode: 'POST', corps: { nom: 'mme payet', lu: false, accepte: true }, sansCookie: true, sansCsrf: true })).statut, 400)
+  const ok = await appel(`/p/api/signature/${encodeURIComponent(jeton)}`, { methode: 'POST', corps: { nom: 'mme payet', lu: true, accepte: true }, sansCookie: true, sansCsrf: true })
+  assert.equal(ok.statut, 200)
+  assert.equal(ok.corps.statut, 'signee')
+  assert.equal((await appel(`/p/api/signature/${encodeURIComponent(jeton)}`, { methode: 'POST', corps: { nom: 'mme payet', lu: true, accepte: true }, sansCookie: true, sansCsrf: true })).statut, 409)
+  const apres = (await appel(`/api/pilotage/formations/${fpa.id}`)).corps
+  assert.equal(apres.controle.lignes.find((l) => l.cle === 'convention').fait, true, 'pièce Qualiopi cochée')
+  const signe = (await appel(`/p/doc/s/${encodeURIComponent(jeton)}`, { sansCookie: true })).corps.toString()
+  assert.match(signe, /Preuve de signature électronique/)
+  assert.match(signe, /[0-9a-f]{64}/, 'empreinte SHA-256')
+  assert.ok(db.lireJournal(50).some((l) => l.action === 'signature.signee'), 'preuve au journal chaîné')
+
+  // Lecture à voix haute : version texte sans balise
+  const texte = (await appel(`/api/pilotage/formations/${fpa.id}/documents/livret?format=texte`)).corps.toString()
+  assert.ok(texte.includes('Livret d’accueil') && !texte.includes('<'))
+  // Attestation : bloquée tant que le résultat de l'évaluation n'est pas saisi
+  assert.ok(apres.documents.find((d) => d.type === 'attestation').personnes[0].manques.some((m) => m.includes('Résultat')))
+  await appel(`/api/pilotage/formations/${fpa.id}/suivi/${kevin.id}`, { methode: 'PATCH', corps: { resultat: 'acquis', absenceHeures: 1 } })
+  const att = (await appel(`/api/pilotage/formations/${fpa.id}/documents/attestation?personne=${kevin.id}&gros=1`)).corps.toString()
+  assert.match(att, /Objectifs atteints/)
+  assert.match(att, /6 heures/, '7 h prévues − 1 h d’absence')
+  assert.equal((await appel(`/api/pilotage/formations/${fpa.id}/documents/certificat?personne=${kevin.id}`)).statut, 409)
+  // Envoi de la convocation : en file d'attente, avec le livret joint
+  const conv2 = await appel(`/api/pilotage/formations/${fpa.id}/documents/convocation/envoyer`, { methode: 'POST', corps: { personne: kevin.id } })
+  assert.equal(conv2.corps.statut, 'a_valider')
+  assert.equal(conv2.corps.pieces.length, 2)
+
+  // Espace stagiaire : ses documents seulement
+  const lien = (await appel(`/api/pilotage/formations/${fpa.id}/espace`, { methode: 'POST', corps: { personne: kevin.id } })).corps.lien
+  const je = new URL(lien).searchParams.get('e')
+  const esp = await appel(`/p/api/espace/${encodeURIComponent(je)}`, { sansCookie: true })
+  assert.equal(esp.statut, 200)
+  assert.ok(esp.corps.documents.some((d) => d.type === 'convocation'))
+  assert.ok(!esp.corps.documents.some((d) => d.type === 'convention'), 'la convention reste entre l’entreprise et l’organisme')
+  assert.equal((await appel(`/p/doc/e/${encodeURIComponent(je)}/convention`, { sansCookie: true })).statut, 404)
+  assert.equal((await appel(`/p/doc/e/${encodeURIComponent(je)}/convocation`, { sansCookie: true })).statut, 200)
+
+  // Marque blanche : aucune trace de YEBA
+  const mb = (await appel('/api/pilotage/formations', { methode: 'POST', corps: { intitule: 'Vente — pour un autre centre', type: 'sous-traitance', financement: 'donneur-ordre', marqueBlanche: true, centre: { nom: 'Centre Partenaire' }, lieu: 'Saint-Pierre', jours: [{ date: aujourdhui(), debut: '08:00', fin: '12:00' }] } })).corps
+  const c3 = (await appel(`/api/pilotage/formations/${mb.id}/documents/livret`)).corps.toString()
+  assert.ok(!/YEBA/i.test(c3), 'marque blanche respectée')
+  assert.equal((await appel(`/api/pilotage/formations/${mb.id}/documents/convention`)).statut, 409)
+})
+
+test('inscription en ligne : demande en attente de validation, consentement, anti-robot', async () => {
+  const dans = new Date(Date.now() + 40 * 86400000).toISOString().slice(0, 10)
+  const inter = (await appel('/api/pilotage/formations', { methode: 'POST', corps: { intitule: 'IA générative au travail (inter)', type: 'inter', lieu: 'Hôtel Test', jours: [{ date: dans, debut: '08:30', fin: '16:30', pauses: '12:00-13:00' }], inscription: { ouverte: true, places: 1 }, tarif: { unite: 'stagiaire', montant: 490 } } })).corps
+  const sessions = (await appel('/p/api/sessions', { sansCookie: true })).corps
+  assert.ok(sessions.some((x) => x.id === inter.id && x.placesRestantes === 1))
+  const base = { formation: inter.id, nom: 'Marie Hoarau', email: 'marie@test.re', entreprise: 'Boutique Test' }
+  assert.equal((await appel('/p/api/inscription', { methode: 'POST', corps: base, sansCookie: true, sansCsrf: true })).statut, 400, 'consentement obligatoire')
+  assert.equal((await appel('/p/api/inscription', { methode: 'POST', corps: { ...base, consentement: true }, sansCookie: true, sansCsrf: true })).statut, 201)
+  await appel('/p/api/inscription', { methode: 'POST', corps: { ...base, nom: 'Robot', consentement: true, site: 'http://spam' }, sansCookie: true, sansCsrf: true })
+  const liste = (await appel('/api/pilotage/inscriptions')).corps
+  assert.equal(liste.filter((i) => i.formation === inter.id).length, 1, 'le robot est ignoré')
+  assert.equal((await appel(`/api/pilotage/formations/${inter.id}`)).corps.personnes.length, 0, 'personne n’est inscrit sans ton accord')
+  const acc = await appel(`/api/pilotage/inscriptions/${liste[0].id}/accepter`, { methode: 'POST', corps: { nouvelle: true } })
+  assert.ok(acc.corps.personne?.id)
+  assert.equal((await appel(`/api/pilotage/formations/${inter.id}`)).corps.personnes.length, 1)
+})
+
+test('registres qualité : santé refusée, réclamation → amélioration, pas de suppression de preuve', async () => {
+  assert.equal((await appel('/api/pilotage/registres/handicap', { methode: 'POST', corps: { reference: 'M. H.', besoin: 'Supports en gros caractères', consentement: false } })).statut, 400)
+  assert.equal((await appel('/api/pilotage/registres/handicap', { methode: 'POST', corps: { reference: 'M. H.', besoin: 'dyslexie', consentement: true } })).statut, 400, 'pas de nature du handicap')
+  assert.equal((await appel('/api/pilotage/registres/handicap', { methode: 'POST', corps: { reference: 'M. H.', besoin: 'Supports en gros caractères', amenagement: 'Diaporama en 32 pt', consentement: true } })).statut, 201)
+  const rec = (await appel('/api/pilotage/registres/reclamation', { methode: 'POST', corps: { objet: 'Salle trop chaude', origine: 'stagiaire', formation: fpa.id } })).corps
+  const am = (await appel(`/api/pilotage/registres/${rec.id}/amelioration`, { methode: 'POST', corps: {} })).corps
+  assert.equal(am.nature, 'amelioration')
+  assert.equal(am.sourceRef, rec.id)
+  assert.equal((await appel(`/api/pilotage/registres/${rec.id}`, { methode: 'DELETE' })).statut, 409)
+  const q = (await appel('/api/pilotage/qualite')).corps
+  assert.equal(q.synthese.reclamationsOuvertes, 1)
+  const taches = (await appel(`/api/pilotage/taches?date=${aujourdhui()}`)).corps
+  assert.ok(taches.some((t) => t.id === 'auto:reclamations'))
+  assert.equal((await appel('/api/pilotage/registres/reclamation/document')).statut, 200)
+  // Questionnaire entreprise (indicateur 30)
+  assert.equal((await appel(`/api/pilotage/formations/${fpa.id}/questionnaires`, { methode: 'POST', corps: { type: 'entreprise' } })).statut, 201)
+})
+
+test('BPF, facture électronique CII, dossiers OPCO, diagnostic, agents', async () => {
+  const an = aujourdhui().slice(0, 4)
+  const b = (await appel(`/api/pilotage/bpf?debut=${an}-01-01&fin=${an}-12-31`)).corps
+  assert.ok(b.totalProduits > 0)
+  assert.ok(b.totalHeures > 0)
+  assert.ok(b.sousTraitees.personnes === 0)
+  const csv = await appel(`/api/pilotage/bpf?debut=${an}-01-01&fin=${an}-12-31&format=csv`)
+  assert.match(csv.entetes.get('content-type'), /text\/csv/)
+  const fac = (await appel('/api/pilotage/factures')).corps.find((x) => x.numero === `FAC-${an}-0001`)
+  const ctl = (await appel(`/api/pilotage/factures/${fac.id}/cii?controle=1`)).corps
+  assert.ok(ctl.problemes.some((p) => p.includes('Adresse')), 'adresse du vendeur figée à l’émission')
+  const { versCII } = await import('./administratif.mjs')
+  const xml = versCII({ numero: 'FAC-TEST-1', date: '2026-12-05', echeance: '2027-01-04', ht: 840, ttc: 840, lignes: [{ designation: 'Formation IA & vente <test>', quantite: 14, unite: 'heure', prixUnitaire: 60 }], vendeur: { nom: 'YEBA FORMATIONS', siret: '814 622 262 00032', adresse: '9 rue Test, 97490 Sainte-Clotilde', iban: 'FR76 0000' }, client: { nom: 'Mairie Test', siret: '21974411000017', chorus: { codeService: 'FORMATION', engagement: 'EJ-42' } }, mentions: ['TVA non applicable, art. 293 B du CGI.'] })
+  assert.match(xml, /<ram:GrandTotalAmount>840\.00<\/ram:GrandTotalAmount>/)
+  assert.match(xml, /schemeID="0002">814622262</)
+  assert.match(xml, /&lt;test&gt;/, 'échappement XML')
+  for (const t of new Set([...xml.matchAll(/<(ram:[A-Za-z]+)[ >]/g)].map((m) => m[1]))) assert.equal((xml.match(new RegExp(`<${t}[ >]`, 'g')) || []).length, (xml.match(new RegExp(`</${t}>`, 'g')) || []).length, `balise ${t} fermée`)
+  const pec = await appel('/api/pilotage/prises-en-charge', { methode: 'POST', corps: { formation: fpa.id, opco: 'AKTO', statut: 'deposee', numero: 'D-123', prochaineRelance: aujourdhui(), subrogation: true } })
+  assert.equal(pec.statut, 201)
+  assert.ok((await appel(`/api/pilotage/taches?date=${aujourdhui()}`)).corps.some((t) => t.titre.includes('Relancer AKTO')))
+  const conv = (await appel(`/api/pilotage/formations/${fpa.id}/documents/convention`)).corps.toString()
+  assert.match(conv, /subrogation/)
+  const dia = (await appel('/api/pilotage/diagnostic')).corps
+  assert.equal(dia.find((v) => v.cle === 'reglement').statut, 'ok')
+  assert.equal((await appel('/api/pilotage/diagnostic/identite', { methode: 'POST', corps: { ok: true } })).statut, 400, 'automatique')
+  assert.equal((await appel('/api/pilotage/diagnostic/rgpd', { methode: 'POST', corps: { ok: true } })).corps.ok, true)
+  assert.equal((await appel('/api/pilotage/diagnostic/rgpd/tache', { methode: 'POST', corps: {} })).statut, 201)
+  const ag = (await appel('/api/pilotage/agents')).corps
+  assert.ok(ag.length >= 13 && ag.every((a) => a.nom && a.consignes))
+})
+
 test('déconnexion : la session ne vaut plus rien', async () => {
   await appel('/api/pilotage/deconnexion', { methode: 'POST' })
   assert.equal((await appel('/api/pilotage/tableau')).statut, 401)

@@ -12,9 +12,11 @@ Questionnaires et quiz en direct par QR (permanent par formation, général pour
 formation, factures et devis, audit enregistré → devis, séquençage d'un référentiel, journal chaîné,
 file « À valider ».
 
-**Limite importante** : le Pilotage *vérifie* que la convention, la convocation, l'attestation et le
-certificat de réalisation existent, mais il ne les *rédige* pas (`documents.mjs` ne produit que
-facture, devis, rapport d'audit et dossier pédagogique).
+**Construit le 5 décembre 2026** (détail dans `README.md`, section « Plateforme de centre de formation ») :
+priorité 1 entière (n° 1 à 7, la signature étant une signature simple interne ; Yousign reste à brancher)
+et priorité 2 n° 8 à 12 et 14. La n° 13 (marque blanche) était déjà en place ; le n° 18 est l'écran « Projets ».
+Restent : n° 15 à 17, l'émission de factures électroniques via une plateforme agréée (choix de la
+plateforme à faire par Aurélien, avant septembre 2027) et la signature avancée Yousign.
 
 ## Priorité 1 : ce qui conditionne l'argent ou la certification
 
@@ -24,7 +26,7 @@ facture, devis, rapport d'audit et dossier pédagogique).
 | 2 | **Signature électronique** des conventions (Yousign, société française) | Une convention non signée bloque la prise en charge ; un seul formateur ne peut pas courir après les papiers | Pièce « bloquante » de `qualiopi.mjs` |
 | 3 | **Registre des réclamations** (indicateur 31) et **plan d'amélioration** (indicateur 32) relié aux évaluations | L'auditeur demande la preuve du traitement et des actions qui en découlent | [Guide de lecture Qualiopi V9, AFNOR](https://www.afnor.org/wp-content/uploads/2024/01/Guide_de_lecture_qualiopi_v9_du_8_janvier_2024.pdf) ; [certiforma ind. 32](https://certiforma.fr/indicateur-32-qualiopi/) |
 | 4 | **Questionnaires financeurs et entreprises** (indicateur 30 : pas seulement les stagiaires) | Recueil des appréciations « des financeurs, des équipes et des entreprises » | [certiforma ind. 30](https://certiforma.fr/indicateur-30-qualiopi/) |
-| 5 | **Assistant BPF** : heures-stagiaires et chiffre d'affaires par type de financeur, calculés depuis les sessions et factures | Déclaration annuelle obligatoire (échéance 2026 : 31 mai, sur Mon Activité Formation) | [Centre Inffo, report du BPF](https://www.centre-inffo.fr/site-droit-formation/actualites-droit/transmission-du-bpf-report-au-31-mai-2026) |
+| 5 | **Assistant BPF** : heures-stagiaires et chiffre d'affaires par type de financeur, calculés depuis les sessions et factures | Déclaration annuelle obligatoire (échéance légale : avant le 30 avril, art. R.6352-23 ; reportée au 31 mai en 2026, sur Mon Activité Formation) | [Centre Inffo, report du BPF](https://www.centre-inffo.fr/site-droit-formation/actualites-droit/transmission-du-bpf-report-au-31-mai-2026) |
 | 6 | **Facturation électronique** : réception (obligatoire depuis le 1er septembre 2026), émission par une plateforme agréée (PME et micro : 1er septembre 2027) ; dépôt Chorus Pro pour les mairies | Obligation légale ; une mairie ne paie que via Chorus Pro | [service-public A18953](https://entreprendre.service-public.gouv.fr/actualites/A18953) ; [economie.gouv.fr](https://economie.gouv.fr/actualites/facturation-electronique-entre-entreprises-coup-denvoi-de-la-reforme) |
 | 7 | **Suivi de la demande de prise en charge OPCO** (déposée, accordée, montant, subrogation ou non, relance) | Enveloppes OPCO souvent épuisées en cours d'année : savoir où en est chaque dossier | [Centre Inffo ch. 7](https://www.centre-inffo.fr/chapitre/intervention-des-operateurs-de-competences) |
 
@@ -63,10 +65,9 @@ journal de preuves chaîné ; il est en retard sur la génération des documents
 
 ## Où sont les agents
 
-Les 13 agents sont dans `.claude/agents/yeba-*.md`. Ils travaillent **dans Claude Code** (ce dépôt),
-pas encore dans l'interface du Pilotage. Proposition : un écran « Équipe » qui réutilise ces fichiers
-comme consignes pour Claude ; chaque agent produit une **proposition** qui part dans « À valider »,
-jamais un envoi.
+Les 14 agents sont dans `.claude/agents/yeba-*.md` (dont `yeba-reseaux-sociaux`, ajouté le 5 décembre
+2026). Ils travaillent **dans Claude Code** ; l'écran **Projets** du Pilotage les liste avec leurs consignes
+et l'appel à copier. Chaque agent produit une **proposition** ; aucun n'envoie.
 
 ## À vérifier avant de construire
 

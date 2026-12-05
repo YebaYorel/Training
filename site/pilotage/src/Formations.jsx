@@ -5,6 +5,7 @@ import { Chargement, Erreur, Modale, Champ, useAction, useCharger, useNotifier, 
 import FormationFiche from './FormationFiche.jsx'
 import Salle from './Salle.jsx'
 import Analyse from './Analyse.jsx'
+import OngletDocuments from './Documents.jsx'
 
 const STATUTS = { fait: 'Fait', en_retard: 'En retard', aujourdhui: 'Aujourd’hui', a_venir: 'À venir', a_dater: 'Dates manquantes' }
 
@@ -104,7 +105,7 @@ function OngletEmargement({ f, recharger }) {
     <section className="carte">
       <div className="carte-titre"><h2><Camera aria-hidden /> Émargement par demi-journée</h2><Loi>RGPD : position GPS retirée des photos</Loi></div>
       <p style={{ color: 'var(--gris)' }}>Sur téléphone, le bouton ouvre l’appareil photo. Une capture d’écran ou un PDF signé conviennent aussi. Chaque fichier reçoit une empreinte numérique horodatée (preuve opposable).</p>
-      <div className="defilement"><table>
+      <div className="defilement" tabIndex={0} role="region" aria-label="Tableau (faire défiler horizontalement si besoin)"><table>
         <thead><tr><th>Jour</th><th>Matin</th><th>Après-midi</th></tr></thead>
         <tbody>{jours.map((j) => (
           <tr key={j.date}>
@@ -162,6 +163,8 @@ const TYPES_Q = [
   ['quiz', 'Quiz', 'Évaluation des acquis, en direct sur les téléphones (RNQ 11)'],
   ['chaud', 'Évaluation à chaud', 'Dernier jour, en salle avec le QR code (RNQ 30)'],
   ['froid', 'Évaluation à froid', 'J+30, envoyée par e-mail avec un lien (RNQ 11, 30)'],
+  ['entreprise', 'Appréciation de l’entreprise', 'J+30, au responsable du client : besoin couvert, effets observés (RNQ 30)'],
+  ['financeur', 'Appréciation du financeur', 'J+45, à l’OPCO ou au financeur : dossier, délais, facturation (RNQ 30)'],
 ]
 
 function OngletQuestionnaires({ f, recharger }) {
@@ -220,7 +223,7 @@ function OngletQuestionnaires({ f, recharger }) {
               {q.type !== 'quiz' && <button className={'bouton petit ' + (f.porte.id === q.id ? '' : 'secondaire')} aria-pressed={f.porte.id === q.id} disabled={occupe} onClick={() => viser(f.porte.id === q.id ? null : q.id)}><Radio size={16} /> Via le QR</button>}
               <button className="bouton secondaire petit" onClick={() => navigator.clipboard.writeText(q.lien).then(() => notifier('Lien copié.'))}><Link2 size={16} /> Lien</button>
               {['quiz', 'chaud'].includes(q.type) && <button className="bouton or petit" onClick={() => lancer(q, q.type === 'quiz' ? 'pilote' : 'libre')}><Radio size={16} /> En direct</button>}
-              {['froid', 'positionnement'].includes(q.type) && <button className="bouton secondaire petit" disabled={occupe} onClick={() => agir(() => api.envoyerQuestionnaire(q.id), (r) => `${r.prepares} e-mail(s) préparé(s) dans « À valider »${r.incomplets ? `, dont ${r.incomplets} sans adresse` : ''}.`)}><Mail size={16} /> Préparer l’envoi</button>}
+              {['froid', 'positionnement', 'entreprise', 'financeur'].includes(q.type) && <button className="bouton secondaire petit" disabled={occupe} onClick={() => agir(() => api.envoyerQuestionnaire(q.id), (r) => `${r.prepares} e-mail(s) préparé(s) dans « À valider »${r.incomplets ? `, dont ${r.incomplets} sans adresse` : ''}.`)}><Mail size={16} /> Préparer l’envoi</button>}
               <button className="bouton secondaire petit" onClick={() => setAnalyse(q)}><BarChart3 size={16} /> Résultats</button>
             </div>
           </div>
@@ -304,7 +307,7 @@ function OngletFacture({ f, aller, recharger }) {
 }
 
 const ONGLETS = [
-  ['qualiopi', 'Qualiopi'], ['stagiaires', 'Stagiaires'], ['emargement', 'Émargement'], ['questionnaires', 'Questionnaires'], ['distanciel', 'Distanciel'], ['facture', 'Facture'], ['infos', 'Infos'],
+  ['qualiopi', 'Qualiopi'], ['stagiaires', 'Stagiaires'], ['documents', 'Documents'], ['emargement', 'Émargement'], ['questionnaires', 'Questionnaires'], ['distanciel', 'Distanciel'], ['facture', 'Facture'], ['infos', 'Infos'],
 ]
 
 function Detail({ id, onglet: ongletInitial, aller, referentiels }) {
@@ -332,10 +335,12 @@ function Detail({ id, onglet: ongletInitial, aller, referentiels }) {
         </div>
       </div>
       <div className="onglets" role="tablist">
-        {onglets.map(([k, t]) => <button key={k} role="tab" aria-selected={onglet === k} onClick={() => setOnglet(k)}>{t}</button>)}
+        {onglets.map(([k, t]) => <button key={k} role="tab" id={'tab-' + k} aria-selected={onglet === k} aria-controls="panneau-formation" tabIndex={onglet === k ? 0 : -1} onClick={() => setOnglet(k)} onKeyDown={(e) => { const i = onglets.findIndex(([c]) => c === k); const n = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : null; if (n === null) return; const c = onglets[(n + onglets.length) % onglets.length][0]; setOnglet(c); document.getElementById('tab-' + c)?.focus() }}>{t}</button>)}
       </div>
+      <div id="panneau-formation" role="tabpanel" aria-labelledby={'tab-' + onglet}>
       {onglet === 'qualiopi' && <OngletQualiopi f={x} recharger={f.recharger} />}
       {onglet === 'stagiaires' && <OngletStagiaires f={x} recharger={f.recharger} />}
+      {onglet === 'documents' && <OngletDocuments f={x} recharger={f.recharger} allerOnglet={setOnglet} aller={aller} />}
       {onglet === 'emargement' && <OngletEmargement f={x} recharger={f.recharger} />}
       {onglet === 'questionnaires' && <OngletQuestionnaires f={x} recharger={f.recharger} />}
       {onglet === 'distanciel' && <OngletDistanciel f={x} recharger={f.recharger} />}
@@ -347,6 +352,7 @@ function Detail({ id, onglet: ongletInitial, aller, referentiels }) {
           <button className="bouton danger" disabled={occupe} onClick={async () => confirm('Annuler cette formation ? Elle disparaîtra du tableau de bord (les preuves sont conservées).') && (await agir(() => api.majFormation(x.id, { statut: 'annulee' }), 'Formation annulée.')) && aller('formations')}><Trash2 /> Annuler la formation</button>
         </section>
       )}
+      </div>
     </>
   )
 }
@@ -380,7 +386,7 @@ export default function Formations({ cible, aller, referentiels }) {
       </div>
       <Erreur texte={liste.erreur} />
       <input type="search" aria-label="Rechercher une formation" placeholder="Rechercher (intitulé, client)…" value={filtre} onChange={(e) => setFiltre(e.target.value)} style={{ marginBottom: 16, maxWidth: 420 }} />
-      <section className="carte defilement">
+      <section className="carte defilement" tabIndex={0} aria-label="Tableau (faire défiler horizontalement si besoin)">
         {toutes.length ? (
           <table>
             <thead><tr><th>Formation</th><th>Type</th><th>Dates</th><th className="nombre">Stagiaires</th><th>Qualiopi</th></tr></thead>

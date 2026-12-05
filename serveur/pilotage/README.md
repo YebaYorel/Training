@@ -81,6 +81,34 @@ Insertion dans les supports : `.claude/skills/yeba-powerpoint/scripts/inserer_qr
 | J+30 | Évaluation à froid préparée par e-mail | Valider l'envoi |
 | Après un audit client | Transcription, besoins cités mot pour mot, devis aux prix du catalogue | Corriger, valider, envoyer |
 
+## Plateforme de centre de formation (décembre 2026)
+
+| Besoin | Où | Ce que fait le Pilotage | Base |
+|---|---|---|---|
+| Convention, contrat (particulier), convocation, livret d'accueil, règlement intérieur, attestation, **certificat de réalisation** | Formations → la formation → **Documents** | Rédige chaque document depuis la fiche, liste en rouge ce qui manque (avec le bouton pour le compléter), refuse l'envoi tant qu'il manque une mention. Versions grands caractères, PDF (impression) et **lecture à voix haute** | L.6353-1, L.6353-2, L.6353-3 à 7, R.6352-1, D.6353-1 c. trav. ; arrêté du 21/12/2018 |
+| Signature électronique | Documents → « Faire signer » | Signature **simple** eIDAS (art. 25) : document figé + empreinte SHA-256, l'organisme signe d'abord, lien personnel 30 jours envoyé **après validation**, case « j'ai lu », nom recopié, tracé au doigt facultatif, preuve au journal chaîné | eIDAS art. 25 ; c. civ. 1366-1367 |
+| Réclamations (ind. 31), amélioration (ind. 32), veille (ind. 23-25), handicap (ind. 26), abandons (ind. 12) | **Qualité** | Registres imprimables ; une réclamation devient une action d'amélioration en un clic | Guide de lecture Qualiopi |
+| Appréciations entreprise et financeur (ind. 30) | Formation → Questionnaires | Un seul destinataire : le client, ou le contact OPCO du dossier de prise en charge | Ind. 30 |
+| BPF | **Administratif** → BPF | Heures-stagiaires et produits par financeur, alertes, export CSV pour Mon Activité Formation | L.6352-11, R.6352-22, R.6352-23 (avant le 30 avril ; 31 mai en 2026) |
+| Prise en charge OPCO | Administratif → OPCO | Suivi déposée / accordée / refusée, montant, subrogation, relance | — |
+| Facture électronique | Administratif → Facture électronique | Contrôle des mentions, fichier XML (Factur-X CII) prêt pour une plateforme agréée ; Chorus Pro pour les mairies | CGI 289 bis (CIBS L.216-36 au 1/1/2027), EN 16931 |
+| Espace client et stagiaire | Documents → liens d'espace | Page personnelle sans compte : dates, lieu, documents, signatures en attente, référent handicap | RGPD : lien signé, aucune donnée en clair dans l'URL |
+| Inscription en ligne (inter) | **Inscriptions** ; lien public `/p/?sessions=1` | Places restantes, formulaire minimal (consentement, besoin d'aménagement sans en demander la nature), acceptation par Aurélien | RGPD art. 5 et 9 |
+| « Suis-je un organisme de formation à part entière ? » | **Diagnostic** | Chaque obligation, sa base légale, son état, le module où la corriger, ajout à la to-do | — |
+| Agents IA | **Projets** | Les 14 agents de `.claude/agents/`, leurs consignes, l'appel à copier | IA Act art. 50 |
+
+**Accessibilité** (barre en haut de chaque écran, y compris les pages publiques) : taille du texte sur
+4 niveaux, contraste fort, vitesse de lecture, bouton « Écouter la page ». La voix est celle de
+l'appareil (synthèse locale de préférence : rien n'est envoyé à un service vocal). Lien d'évitement,
+onglets au clavier, tableaux transformés en fiches sur téléphone, menu en tiroir, boutons de 44 px.
+Contrôle : axe-core (WCAG 2.1 A et AA) sur 10 écrans + 4 pages publiques, ordinateur et téléphone :
+0 violation, 0 débordement, 0 erreur JavaScript (5 décembre 2026).
+
+**Signature avancée (Yousign, Docusign)** : non branchée. Il faut un compte, une clé d'API dans `.env`
+et un PDF à la place du HTML. Yousign (société française, hébergement UE) est à préférer : Docusign est
+américain, donc transfert hors UE (RGPD, chapitre V). La signature simple suffit pour une convention
+de formation ; la signature avancée devient utile si un financeur l'exige.
+
 ## Sécurité (ce qui a été attaqué et comment c'est fermé)
 
 | Menace | Protection | Vérifié par |

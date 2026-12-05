@@ -40,7 +40,7 @@ const financeurPublic = (f) => ['opco', 'cpf', 'france-travail', 'region'].inclu
 export const PIECES = [
   { cle: 'besoin', libelle: 'Analyse du besoin (entreprise et/ou stagiaire)', ref: 'debut', decalage: -21, rnq: [4], base: 'RNQ indicateur 4', bloquant: true },
   { cle: 'contrat_mission', libelle: 'Lettre de mission / contrat de sous-traitance signé', ref: 'debut', decalage: -14, si: sousTraitance, base: 'Contrat avec le centre donneur d’ordre ; RNQ indicateur 27 (côté donneur d’ordre)', bloquant: true },
-  { cle: 'convention', libelle: 'Convention de formation signée', ref: 'debut', decalage: -14, si: (f) => !sousTraitance(f) && !['particulier', 'cpf'].includes(f.financement) && !alternance(f), base: 'Art. L.6353-1 et L.6353-2 c. trav.', bloquant: true },
+  { cle: 'convention', libelle: 'Convention de formation signée', ref: 'debut', decalage: -14, si: (f) => !sousTraitance(f) && !['particulier', 'cpf'].includes(f.financement) && !alternance(f), base: 'Art. L.6353-1 et D.6353-1 c. trav. (contenu obligatoire si financement OPCO, État, Région…)', bloquant: true },
   { cle: 'contrat_individuel', libelle: 'Contrat de formation individuel signé (délai de rétractation de 10 jours)', ref: 'debut', decalage: -14, si: (f) => f.financement === 'particulier', base: 'Art. L.6353-3 à L.6353-5 c. trav.', bloquant: true },
   { cle: 'contrat_alternance', libelle: 'Contrat d’alternance enregistré (cerfa) et convention avec l’employeur', ref: 'debut', decalage: -14, si: alternance, rnq: [13], base: 'Contrat d’apprentissage / de professionnalisation ; RNQ indicateur 13', bloquant: true },
   { cle: 'programme', libelle: 'Programme remis (objectifs, contenus, durée, évaluation)', ref: 'debut', decalage: -14, rnq: [5, 6, 9], base: 'Art. L.6353-8 c. trav. ; RNQ indicateurs 5, 6, 9', bloquant: true },
@@ -56,10 +56,12 @@ export const PIECES = [
   { cle: 'journal_distanciel', libelle: 'Journal des séances à distance (participants, horaires, déroulé)', ref: 'fin', decalage: 1, si: distance, rnq: [11, 12], base: 'Preuve de réalisation à distance ; RNQ indicateurs 11 et 12', bloquant: true },
   { cle: 'evaluation_acquis', libelle: 'Évaluation des acquis (quiz, grille critériée)', ref: 'fin', decalage: 0, rnq: [11], base: 'RNQ indicateur 11 ; attestation (art. L.6353-1)', bloquant: true },
   { cle: 'eval_chaud', libelle: 'Évaluation à chaud (satisfaction de fin de formation)', ref: 'fin', decalage: 0, rnq: [30], base: 'RNQ indicateur 30', bloquant: true },
-  { cle: 'attestation', libelle: 'Attestation de fin de formation remise', ref: 'fin', decalage: 2, si: (f) => !sousTraitance(f), base: 'Art. L.6353-1 al. 3 c. trav.', bloquant: true },
+  { cle: 'attestation', libelle: 'Attestation de fin de formation remise', ref: 'fin', decalage: 2, si: (f) => !sousTraitance(f), base: 'Usage et exigence des financeurs ; RNQ indicateur 11. L’obligation légale (ancien art. L.6353-1, version 2016) n’est plus au code depuis le 1er janvier 2019', bloquant: true },
   { cle: 'certificat_realisation', libelle: 'Certificat de réalisation (modèle ministériel)', ref: 'fin', decalage: 2, si: financeurPublic, base: 'Exigé par les OPCO, la CDC (CPF) et France Travail pour payer', bloquant: true },
   { cle: 'facture', libelle: 'Facture émise', ref: 'fin', decalage: 0, base: 'Code de commerce art. L.441-9 ; CGI art. 289', bloquant: true },
   { cle: 'visite_tuteur', libelle: 'Liaison avec le tuteur / maître d’apprentissage (compte rendu)', ref: 'fin', decalage: 7, si: alternance, rnq: [13], base: 'RNQ indicateur 13', bloquant: false },
+  { cle: 'eval_entreprise', libelle: 'Appréciation de l’entreprise commanditaire recueillie', ref: 'fin', decalage: 30, si: (f) => !sousTraitance(f) && ['entreprise', 'opco'].includes(f.financement), rnq: [30], base: 'RNQ indicateur 30 (appréciations des entreprises)', bloquant: false },
+  { cle: 'eval_financeur', libelle: 'Appréciation du financeur recueillie', ref: 'fin', decalage: 45, si: (f) => !sousTraitance(f) && ['opco', 'france-travail', 'region'].includes(f.financement), rnq: [30], base: 'RNQ indicateur 30 (appréciations des financeurs)', bloquant: false },
   { cle: 'eval_froid', libelle: 'Évaluation à froid (J+30)', ref: 'fin', decalage: 30, rnq: [11, 30], base: 'RNQ indicateurs 11 et 30 ; charte qualité YEBA-DOC-10', bloquant: false },
   { cle: 'coaching_qualification', libelle: 'Coaching : objectif professionnel, programme et évaluation formalisés', ref: 'debut', decalage: -14, si: (f) => f.type === 'coaching', base: 'Art. L.6313-1 c. trav. (définition de l’action de formation)', bloquant: true },
 ]
@@ -103,4 +105,4 @@ export function controler(f, auj = aujourdhui()) {
   }
 }
 
-export const piecePourQuestionnaire = { positionnement: 'positionnement', quiz: 'evaluation_acquis', chaud: 'eval_chaud', froid: 'eval_froid' }
+export const piecePourQuestionnaire = { positionnement: 'positionnement', quiz: 'evaluation_acquis', chaud: 'eval_chaud', froid: 'eval_froid', entreprise: 'eval_entreprise', financeur: 'eval_financeur' }

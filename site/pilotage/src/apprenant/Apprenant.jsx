@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CheckCircle2, XCircle, ChevronLeft, ChevronRight, Loader2, Send, Users } from 'lucide-react'
 import Chalumeau from './Chalumeau.jsx'
+import { BarrePublique, Espace, Sessions, Signature } from './Espaces.jsx'
 import './apprenant.css'
 
 // Application des stagiaires (téléphone) : aucune inscription, aucun cookie, aucun traceur.
@@ -273,5 +274,17 @@ export default function Apprenant() {
   const params = useMemo(() => new URLSearchParams(location.search), [])
   useEffect(() => { document.title = 'Questionnaire' }, [])
   const porte = params.get('f') || params.get('g')
-  return <main className="apprenant">{porte ? <Porte jeton={porte} /> : params.get('q') ? <ParLien jeton={params.get('q')} /> : <Direct codeInitial={params.get('salle') || ''} />}</main>
+  const ecran = params.get('s') ? <Signature jeton={params.get('s')} />
+    : params.get('e') ? <Espace jeton={params.get('e')} />
+    : params.has('sessions') ? <Sessions />
+    : porte ? <Porte jeton={porte} />
+    : params.get('q') ? <ParLien jeton={params.get('q')} />
+    : <Direct codeInitial={params.get('salle') || ''} />
+  return (
+    <>
+      <a className="aller-contenu" href="#contenu">Aller au contenu</a>
+      <BarrePublique />
+      <main className="apprenant" id="contenu" tabIndex={-1}>{ecran}</main>
+    </>
+  )
 }

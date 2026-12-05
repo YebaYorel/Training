@@ -92,6 +92,54 @@ export const api = {
   reglages: () => appel(`${P}/reglages`),
   majReglages: (r) => appel(`${P}/reglages`, { methode: 'PATCH', corps: r }),
   journal: () => appel(`${P}/journal`),
+  // Documents de session et signature électronique
+  envoyerDocument: (id, type, personne) => appel(`${P}/formations/${id}/documents/${type}/envoyer`, { methode: 'POST', corps: { personne } }),
+  suivi: (id, pid, m) => appel(`${P}/formations/${id}/suivi/${pid}`, { methode: 'PATCH', corps: m }),
+  espace: (id, personne) => appel(`${P}/formations/${id}/espace`, { methode: 'POST', corps: { personne } }),
+  demanderSignature: (id, d) => appel(`${P}/formations/${id}/signatures`, { methode: 'POST', corps: d }),
+  annulerSignature: (sid) => appel(`${P}/signatures/${sid}/annuler`, { methode: 'POST', corps: {} }),
+  // Inscriptions en ligne
+  inscriptions: () => appel(`${P}/inscriptions`),
+  accepterInscription: (id, d = {}) => appel(`${P}/inscriptions/${id}/accepter`, { methode: 'POST', corps: d }),
+  refuserInscription: (id) => appel(`${P}/inscriptions/${id}/refuser`, { methode: 'POST', corps: {} }),
+  // Qualité
+  qualite: () => appel(`${P}/qualite`),
+  registre: (nature) => appel(`${P}/registres/${nature}`),
+  ajouterRegistre: (nature, x) => appel(`${P}/registres/${nature}`, { methode: 'POST', corps: x }),
+  majRegistre: (id, x) => appel(`${P}/registres/${id}`, { methode: 'PATCH', corps: x }),
+  supprimerRegistre: (id) => appel(`${P}/registres/${id}`, { methode: 'DELETE' }),
+  versAmelioration: (id) => appel(`${P}/registres/${id}/amelioration`, { methode: 'POST', corps: {} }),
+  // Administratif
+  bpf: (debut, fin) => appel(`${P}/bpf?debut=${debut}&fin=${fin}`),
+  bpfCsv: (debut, fin) => appel(`${P}/bpf?debut=${debut}&fin=${fin}&format=csv`),
+  controleCii: (id) => appel(`${P}/factures/${id}/cii?controle=1`),
+  cii: (id) => appel(`${P}/factures/${id}/cii`),
+  pec: () => appel(`${P}/prises-en-charge`),
+  creerPec: (x) => appel(`${P}/prises-en-charge`, { methode: 'POST', corps: x }),
+  majPec: (id, x) => appel(`${P}/prises-en-charge/${id}`, { methode: 'PATCH', corps: x }),
+  // Diagnostic et projets
+  diagnostic: () => appel(`${P}/diagnostic`),
+  cocherDiagnostic: (cle, ok, note) => appel(`${P}/diagnostic/${cle}`, { methode: 'POST', corps: { ok, note } }),
+  tacheDiagnostic: (cle, date) => appel(`${P}/diagnostic/${cle}/tache`, { methode: 'POST', corps: { date } }),
+  agents: () => appel(`${P}/agents`),
+}
+
+/** Adresse d'un document de session (servi isolé). gros : grands caractères ; format : texte (pour l'écoute) ou pdf. */
+export const urlDocument = (id, type, { personne, gros, format } = {}) => {
+  const q = new URLSearchParams()
+  if (personne) q.set('personne', personne)
+  if (gros) q.set('gros', '1')
+  if (format) q.set('format', format)
+  return `${P}/formations/${id}/documents/${type}${q.size ? '?' + q : ''}`
+}
+export const urlRegistre = (nature) => `${P}/registres/${nature}/document`
+export const urlSignature = (sid) => `${P}/signatures/${sid}/document`
+
+/** Récupère un texte brut (document en version « à écouter »). */
+export async function texteDe(chemin) {
+  const r = await fetch(chemin, { credentials: 'same-origin', headers: { 'X-Pilotage': '1' } })
+  if (!r.ok) throw new ErreurApi(`Erreur ${r.status}`, r.status)
+  return r.text()
 }
 
 /** Ouvre un document (facture, devis, rapport) dans un nouvel onglet : il est servi isolé (CSP sandbox). */

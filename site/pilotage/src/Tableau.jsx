@@ -169,7 +169,7 @@ export default function Tableau({ aller, services }) {
   const heure = new Date().getHours()
   const tableauFormations = (liste, vide) =>
     liste.length ? (
-      <div className="defilement"><table><thead><tr><th>Formation</th><th>Dates</th><th className="nombre">Stagiaires</th><th>Qualiopi</th></tr></thead><tbody>{liste.map((f) => <LigneFormation key={f.id} f={f} aller={aller} />)}</tbody></table></div>
+      <div className="defilement" tabIndex={0} role="region" aria-label="Tableau (faire défiler horizontalement si besoin)"><table><thead><tr><th>Formation</th><th>Dates</th><th className="nombre">Stagiaires</th><th>Qualiopi</th></tr></thead><tbody>{liste.map((f) => <LigneFormation key={f.id} f={f} aller={aller} />)}</tbody></table></div>
     ) : <p className="vide">{vide}</p>
   return (
     <>

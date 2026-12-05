@@ -71,7 +71,7 @@ function Resultat({ id, aller }) {
 
       <section className="carte">
         <h2>Objectifs pédagogiques</h2>
-        <div className="defilement"><table>
+        <div className="defilement" tabIndex={0} role="region" aria-label="Tableau (faire défiler horizontalement si besoin)"><table>
           <thead><tr><th>Code</th><th>Objectif</th><th>Bloom</th><th>SMART</th><th>Critère</th></tr></thead>
           <tbody>{r.objectifs.map((o) => (
             <tr key={o.code}><td><strong>{o.code}</strong></td><td>{o.libelle}</td><td><span className={'etiquette ' + (BLOOM_COULEUR[o.niveauBloom] || '')}>{o.niveauBloom}</span></td>
@@ -101,7 +101,7 @@ function Resultat({ id, aller }) {
         {r.deroule.map((j) => (
           <div key={j.jour} style={{ marginBottom: 16 }}>
             <h3>Jour {j.jour} — {j.theme}</h3>
-            <div className="defilement"><table>
+            <div className="defilement" tabIndex={0} role="region" aria-label="Tableau (faire défiler horizontalement si besoin)"><table>
               <thead><tr><th>Horaire</th><th>Séquence</th><th>Formateur</th><th>Apprenants</th></tr></thead>
               <tbody>{(j.creneaux || []).map((c, k) => <tr key={k} style={c.type === 'pause' ? { background: 'var(--or-pale)' } : undefined}><td className="nombre">{c.debut}–{c.fin}</td><td><strong>{c.titre}</strong><br /><small>{c.type}</small></td><td>{c.consigneFormateur}</td><td>{c.activiteApprenants}</td></tr>)}</tbody>
             </table></div>

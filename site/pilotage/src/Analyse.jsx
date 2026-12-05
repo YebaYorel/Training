@@ -44,7 +44,7 @@ export default function Analyse({ questionnaire, onFermer }) {
             <section className="carte" style={{ marginBottom: 16 }}>
               <h3>Besoins → objectifs pédagogiques</h3>
               {b.donnees.alerte && <div className="alerte rouge"><Accessibility aria-hidden /> {b.donnees.alerte}</div>}
-              <div className="defilement"><table>
+              <div className="defilement" tabIndex={0} role="region" aria-label="Tableau (faire défiler horizontalement si besoin)"><table>
                 <thead><tr><th>Objectif</th><th className="nombre">Niveau /5</th><th className="nombre">Faibles</th><th>Priorité</th><th>Adaptation proposée</th></tr></thead>
                 <tbody>{b.donnees.objectifs.map((o, i) => <tr key={i}><td>{o.objectif}</td><td className="nombre">{o.niveauMoyen ?? '—'}</td><td className="nombre">{o.enDessousDe3}</td><td><span className={'etiquette ' + (o.priorite === 'haute' ? 'rouge' : o.priorite === 'moyenne' ? 'orange' : 'vert')}>{o.priorite}</span></td><td>{o.adaptation}</td></tr>)}</tbody>
               </table></div>

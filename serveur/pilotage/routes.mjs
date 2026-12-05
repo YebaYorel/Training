@@ -19,6 +19,11 @@ import * as ENV from './envois.mjs'
 import * as CO from './connecteurs.mjs'
 import * as DOC from './documents.mjs'
 import * as AUD from './audits.mjs'
+import * as SD from './session-docs.mjs'
+import * as SIG from './signature.mjs'
+import * as QUA from './qualite.mjs'
+import * as ADM from './administratif.mjs'
+import * as DIA from './diagnostic.mjs'
 
 const E = process.env
 const RACINE_APPLI = resolve(E.PILOTAGE_APPLI || 'dist-pilotage')
@@ -171,7 +176,11 @@ function nettoyerFormation(b, existante = {}) {
   if (b.type !== undefined) f.type = Q.TYPES[b.type] ? b.type : 'continue'
   if (b.financement !== undefined) f.financement = Q.FINANCEMENTS[b.financement] ? b.financement : 'entreprise'
   if (b.modalite !== undefined) f.modalite = Q.MODALITES[b.modalite] ? b.modalite : 'presentiel'
-  for (const k of ['lieu', 'horaires', 'lienVisio', 'notes']) if (b[k] !== undefined) f[k] = S.texte(b[k], 600)
+  for (const k of ['lieu', 'horaires', 'lienVisio', 'notes', 'materiel', 'modalitesEvaluation']) if (b[k] !== undefined) f[k] = S.texte(b[k], 600)
+  for (const k of ['contenu', 'moyens', 'prerequis']) if (b[k] !== undefined) f[k] = S.texte(b[k], 4000)
+  if (b.tauxDistanciel !== undefined) f.tauxDistanciel = b.tauxDistanciel === null || b.tauxDistanciel === '' ? null : S.nombre(b.tauxDistanciel, 0, 100)
+  if (b.effectif !== undefined) f.effectif = S.nombre(b.effectif, 0, 500)
+  if (b.inscription !== undefined) f.inscription = { ouverte: !!b.inscription?.ouverte, places: S.nombre(b.inscription?.places, 0, 500) }
   if (b.lienVisio && !/^https:\/\/meet\.google\.com\/[a-z-]+$/.test(f.lienVisio)) f.lienVisio = ''
   for (const k of ['debut', 'fin']) if (b[k] !== undefined) f[k] = S.DATE.test(b[k]) ? b[k] : null
   if (b.statut !== undefined) f.statut = ['prevue', 'en_cours', 'terminee', 'annulee'].includes(b.statut) ? b.statut : 'prevue'
@@ -180,6 +189,11 @@ function nettoyerFormation(b, existante = {}) {
   if (b.objectifs !== undefined) f.objectifs = [].concat(b.objectifs).map((o) => S.texte(o, 400)).filter(Boolean).slice(0, 12)
   if (b.tarif !== undefined) f.tarif = { unite: ['heure', 'jour', 'forfait', 'stagiaire'].includes(b.tarif.unite) ? b.tarif.unite : 'heure', montant: S.nombre(b.tarif.montant, 0, 1e6) }
   for (const k of ['client', 'centre']) if (b[k] !== undefined) f[k] = b[k] ? Object.fromEntries(['nom', 'contact', 'email', 'telephone', 'adresse', 'siret'].map((x) => [x, S.texte(b[k][x], 200)])) : null
+  // Client public (mairie, collectivité) : facture déposée sur Chorus Pro (SIRET de l'entité, code service, n° d'engagement)
+  if (f.client && b.client) {
+    f.client.public = !!b.client.public
+    if (b.client.chorus) f.client.chorus = { siret: S.texte(b.client.chorus.siret, 20).replace(/\D/g, '').slice(0, 14), codeService: S.texte(b.client.chorus.codeService, 100), engagement: S.texte(b.client.chorus.engagement, 50) }
+  }
   if (b.contrat !== undefined) f.contrat = { reference: S.texte(b.contrat?.reference, 120), paye: b.contrat?.paye === true ? true : b.contrat?.paye === false ? false : null }
   if (b.jours !== undefined) f.jours = [].concat(b.jours).slice(0, 260).filter((j) => S.DATE.test(j.date)).map((j) => ({ date: j.date, debut: /^\d{2}:\d{2}$/.test(j.debut) ? j.debut : '', fin: /^\d{2}:\d{2}$/.test(j.fin) ? j.fin : '', pauses: /^(\d{2}:\d{2}-\d{2}:\d{2})(,\d{2}:\d{2}-\d{2}:\d{2})*$/.test(String(j.pauses || '').replace(/\s/g, '')) ? String(j.pauses).replace(/\s/g, '') : '', ...(j.absente ? { absente: true } : {}) }))
   if (b.referentiel !== undefined) f.referentiel = b.referentiel ? { type: S.texte(b.referentiel.type, 20), code: S.texte(b.referentiel.code, 40) } : null
@@ -197,7 +211,70 @@ function detailFormation(f) {
     emargements: db.lister('fichier', (x) => x.formation === f.id && x.categorie === 'emargement').map(({ id, date, demi, empreinte, cree }) => ({ id, date, demi, empreinte, cree })),
     seances: db.lister('seance', (x) => x.formation === f.id),
     factures: db.lister('facture', (x) => x.formation === f.id).map(({ id, numero, statut, ht, echeance, reste }) => ({ id, numero, statut, ht, echeance, reste })),
+    documents: documentsFormation(f),
+    signatures: db.lister('signature', (x) => x.formation === f.id && x.statut !== 'remplacee').map(({ html, ...x }) => ({ ...x, signe: x.signe ? { nom: x.signe.nom, date: x.signe.date } : null })),
+    priseEnCharge: ADM.dossierDe(f.id),
   }
+}
+
+/** Documents de session : lesquels s'appliquent, et ce qui manque pour chacun (par stagiaire si besoin). */
+function documentsFormation(f) {
+  const personnes = (f.apprenants || []).map((id) => db.lire('personne', id)).filter(Boolean)
+  return SD.documentsApplicables(f).map((type) => {
+    const d = SD.DOCUMENTS[type]
+    return {
+      type,
+      titre: d.titre,
+      parPersonne: d.parPersonne,
+      signable: !!d.signable,
+      manques: d.parPersonne ? (personnes.length ? [] : ['Aucun stagiaire inscrit']) : SD.manques(type, avecDossier(f)),
+      personnes: d.parPersonne ? personnes.map((p) => ({ id: p.id, nom: p.nom, manques: SD.manques(type, avecDossier(f), p) })) : [],
+    }
+  })
+}
+const avecDossier = (f) => ({ ...f, priseEnCharge: ADM.dossierDe(f.id) })
+
+/* ---------- Accès signés (espace stagiaire / client, signature) ---------- */
+function lienAcces(f, personneId) {
+  const existant = db.lister('acces', (a) => a.formation === f.id && (a.personne || null) === (personneId || null) && !a.revoque).pop()
+  const a = existant || db.enregistrer('acces', { id: db.nouvelId('acc_'), formation: f.id, personne: personneId || null })
+  return `${URL_PUBLIQUE()}/p/?e=${S.signer('e', a.id, 180)}`
+}
+function accesDepuis(jeton) {
+  const id = S.verifierJeton(jeton, 'e')
+  const a = id && db.lire('acces', id)
+  const f = a && !a.revoque && db.lire('formation', a.formation)
+  if (!f || f.statut === 'annulee') throw erreur(404, 'Ce lien n’est plus actif.')
+  if (a.personne && !(f.apprenants || []).includes(a.personne)) throw erreur(404, 'Ce lien n’est plus actif.')
+  return { a, f, p: a.personne ? db.lire('personne', a.personne) : null }
+}
+/** Documents visibles depuis l'espace : uniquement ceux qui sont complets ; attestation et certificat après la fin. */
+function documentsEspace(f, p) {
+  const types = SD.documentsApplicables(f).filter((t) => (p ? t !== 'convention' : !['contrat', 'convocation', 'attestation', 'certificat'].includes(t)))
+  return types.filter((t) => !SD.manques(t, avecDossier(f), SD.DOCUMENTS[t].parPersonne ? p : null).length).map((t) => ({ type: t, titre: SD.DOCUMENTS[t].titre }))
+}
+function servirDocument(res, url, contenu, nom) {
+  if (url.searchParams.get('format') === 'texte') return envoyer(res, 200, SD.enTexte(contenu), 'text/plain; charset=utf-8')
+  if (url.searchParams.get('format') === 'pdf') {
+    return DOC.versPdf(contenu).then((pdf) => (pdf ? envoyer(res, 200, pdf, 'application/pdf', { 'Content-Disposition': `attachment; filename="${nom}.pdf"` }) : envoyer(res, 200, contenu, 'text/html; charset=utf-8', { 'Content-Security-Policy': CSP_DOCUMENT, 'X-Frame-Options': 'SAMEORIGIN' })))
+  }
+  return envoyer(res, 200, contenu, 'text/html; charset=utf-8', { 'Content-Security-Policy': CSP_DOCUMENT, 'X-Frame-Options': 'SAMEORIGIN' })
+}
+const nomFichier = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) || 'document'
+
+/* ---------- Inscriptions en ligne (sessions inter) ---------- */
+function sessionsOuvertes() {
+  const auj = Q.aujourdhui()
+  return db
+    .lister('formation', (f) => f.type === 'inter' && f.inscription?.ouverte && !f.marqueBlanche && f.statut !== 'annulee')
+    .map((f) => ({ f, ...Q.bornes(f) }))
+    .filter((x) => x.debut && x.debut > auj)
+    .map(({ f, debut, fin }) => {
+      const enAttente = db.lister('inscription', (i) => i.formation === f.id && i.statut === 'a_traiter').length
+      const restantes = Math.max(0, (f.inscription.places || 0) - (f.apprenants || []).length)
+      return { id: f.id, intitule: f.intitule, debut, fin, lieu: f.modalite === 'distanciel' ? 'À distance' : f.lieu || '', modalite: Q.MODALITES[f.modalite] || '', heures: F.heuresRealisees(f), objectifs: f.objectifs || [], tarif: f.tarif?.montant ? f.tarif : null, placesRestantes: restantes, listeAttente: restantes === 0, demandesEnCours: enAttente }
+    })
+    .sort((a, b) => a.debut.localeCompare(b.debut))
 }
 
 /* ---------- QR permanents (« portes ») ----------
@@ -294,6 +371,63 @@ export async function routerPilotage(req, res, url, ip) {
       return json(res, D.repondre(r[1], String(b.p || ''), b.reponse))
     }
     if (p === '/p/api/site' && methode === 'GET') return json(res, publicationSite())
+
+    // Signature électronique : lecture du document figé, puis signature
+    if ((r = m(/^\/p\/(?:api\/signature|doc\/s)\/([^/]+)$/))) {
+      const id = S.verifierJeton(decodeURIComponent(r[1]), 's')
+      const sig = id && db.lire('signature', id)
+      if (!sig || sig.statut === 'remplacee' || sig.statut === 'annulee') throw erreur(404, 'Ce lien de signature n’est plus valable.')
+      if (p.startsWith('/p/doc/') && methode === 'GET') return servirDocument(res, url, SIG.documentSigne(sig), nomFichier(sig.titre))
+      if (methode === 'GET') return json(res, SIG.vuePublique(sig))
+      if (methode === 'POST') {
+        if (!S.limite('sig:' + ip, 10, 3600000) || !S.limite('sig:' + id, 10, 3600000)) throw erreur(429, 'Trop de tentatives : réessayez dans une heure.')
+        const b = await lireJson(req, 220 * 1024)
+        SIG.signer(sig, b, { ip, navigateur: req.headers['user-agent'] || '' })
+        return json(res, { ok: true, ...SIG.vuePublique(db.lire('signature', id)) })
+      }
+    }
+    // Espace stagiaire / client : dates, lieu, documents, signatures en attente
+    if ((r = m(/^\/p\/api\/espace\/([^/]+)$/)) && methode === 'GET') {
+      const { f, p: pers } = accesDepuis(decodeURIComponent(r[1]))
+      const o = SD.organisme()
+      const blanche = SD.sousTraitance(f) || !!f.marqueBlanche
+      const sigs = db.lister('signature', (x) => x.formation === f.id && x.statut === 'a_signer' && x.expire > Date.now() && (pers ? x.personne === pers.id : !x.personne)).map((x) => ({ titre: x.titre, lien: `/p/?s=${S.signer('s', x.id, Math.max(1, Math.ceil((x.expire - Date.now()) / 86400000)))}` }))
+      return json(res, {
+        marque: !blanche,
+        organisme: blanche ? f.centre?.nom || '' : o.nom,
+        bonjour: pers ? pers.nom : f.client?.contact || f.client?.nom || '',
+        formation: { intitule: f.intitule, ...Q.bornes(f), jours: (f.jours || []).filter((j) => !j.absente).map(({ date, debut, fin, pauses }) => ({ date, debut, fin, pauses })), lieu: f.modalite === 'distanciel' ? 'À distance' : f.lieu || '', lienVisio: f.modalite !== 'presentiel' ? f.lienVisio || '' : '', objectifs: f.objectifs || [] },
+        contact: blanche ? null : { nom: o.representant || '', email: o.email || '', telephone: o.telephone || '', referentHandicap: o.referentHandicap || '', referentContact: o.referentContact || '' },
+        documents: documentsEspace(f, pers).map((d) => ({ ...d, lien: `/p/doc/e/${encodeURIComponent(r[1])}/${d.type}` })),
+        signatures: sigs,
+      })
+    }
+    if ((r = m(/^\/p\/doc\/e\/([^/]+)\/([a-z]{4,20})$/)) && methode === 'GET') {
+      const { f, p: pers } = accesDepuis(decodeURIComponent(r[1]))
+      if (!documentsEspace(f, pers).some((d) => d.type === r[2])) throw erreur(404, 'Document indisponible.')
+      if (r[2] === 'convention' || r[2] === 'contrat') {
+        const sig = db.lister('signature', (x) => x.formation === f.id && x.document === r[2] && x.statut === 'signee' && (pers ? x.personne === pers.id : !x.personne)).pop()
+        if (sig) return servirDocument(res, url, SIG.documentSigne(sig), nomFichier(sig.titre))
+      }
+      const contenu = SD.produire(r[2], avecDossier(f), SD.DOCUMENTS[r[2]].parPersonne ? pers : null, { gros: url.searchParams.get('gros') === '1' })
+      return servirDocument(res, url, contenu, nomFichier(`${SD.DOCUMENTS[r[2]].titre}-${f.intitule}`))
+    }
+    // Inscription en ligne aux sessions inter-entreprises : la demande attend ta validation, rien n'est automatique
+    if (p === '/p/api/sessions' && methode === 'GET') return json(res, sessionsOuvertes())
+    if (p === '/p/api/inscription' && methode === 'POST') {
+      if (!S.limite('insc:' + ip, 5, 3600000) || !S.limite('insc:tous', 200, 86400000)) throw erreur(429, 'Trop de demandes : réessayez plus tard ou téléphonez-nous.')
+      const b = await lireJson(req, 8192)
+      if (b.site) return json(res, { ok: true, message: 'Demande reçue.' }) // champ piège pour robots
+      const session = sessionsOuvertes().find((x) => x.id === b.formation)
+      if (!session) throw erreur(404, 'Cette session n’est plus ouverte aux inscriptions.')
+      const nom = S.texte(b.nom, 120)
+      const email = S.texte(b.email, 200)
+      if (nom.length < 3 || !S.EMAIL.test(email)) throw erreur(400, 'Nom et adresse e-mail valides requis.')
+      if (b.consentement !== true) throw erreur(400, 'Merci d’accepter l’utilisation de vos données pour traiter votre demande.')
+      const demande = db.enregistrer('inscription', { id: db.nouvelId('ins_'), formation: session.id, nom, email, telephone: S.texte(b.telephone, 30), entreprise: S.texte(b.entreprise, 160), financement: ['entreprise', 'opco', 'particulier', 'france-travail', 'autre'].includes(b.financement) ? b.financement : 'autre', amenagement: b.amenagement === true, message: S.texte(b.message, 800), statut: 'a_traiter', listeAttente: session.listeAttente, consentement: { date: new Date().toISOString(), texte: 'Données utilisées pour traiter la demande d’inscription ; supprimées 3 mois après un refus.' } })
+      db.tracer('inscription.demandee', { id: demande.id, formation: session.id }, 'public')
+      return json(res, { ok: true, message: session.listeAttente ? 'Merci ! La session est complète : vous êtes sur liste d’attente, nous vous recontactons.' : 'Merci ! Votre demande est enregistrée : nous vous recontactons pour confirmer votre inscription.' }, 201)
+    }
     throw erreur(404, 'Introuvable.')
   }
 
@@ -454,11 +588,26 @@ export async function routerPilotage(req, res, url, ip) {
     const f = qst && db.lire('formation', qst.formation)
     if (!f) throw erreur(404, 'Questionnaire introuvable.')
     const lien = `${URL_PUBLIQUE()}/p/?q=${S.signer('q', qst.id, qst.type === 'froid' ? 90 : 30)}`
+    const signatureEnvoi = f.marqueBlanche || SD.sousTraitance(f) ? 'L’équipe pédagogique' : `${SD.organisme().representant || 'Aurélien LUMEKA'} — ${SD.organisme().nom}`
+    if (qst.type === 'entreprise' || qst.type === 'financeur') {
+      // Un seul destinataire : le responsable du client, ou le financeur (adresse à compléter dans « À valider » si inconnue)
+      const pec = ADM.dossierDe(f.id)
+      const courriel = (pec?.contact || '').match(/[^\s<>()]+@[^\s<>()]+\.[a-z]{2,}/i)?.[0] || ''
+      const dest = qst.type === 'entreprise' ? { email: f.client?.email || '', nom: f.client?.contact || '' } : { email: courriel, nom: pec?.opco || '' }
+      const e = ENV.preparer({
+        type: 'questionnaire-' + qst.type,
+        objet: `${QS.TITRES[qst.type]} — ${f.intitule}`,
+        corps: `${ENV.formuleAppel(dest)}\n\n${qst.type === 'entreprise' ? `La formation « ${f.intitule} » s’est achevée il y a quelques semaines. Votre regard de responsable nous est précieux : le besoin de départ est-il couvert, quels effets observez-vous dans le travail ? (5 minutes)` : `Vous avez financé la formation « ${f.intitule} »${f.client?.nom ? ` suivie par ${f.client.nom}` : ''}. Merci de nous dire en 3 minutes comment s’est passée notre collaboration (dossier, délais, facturation).`}\n\nRépondre : ${lien}\n\nMerci,\n${signatureEnvoi}`,
+        destinataire: dest,
+        lien: { module: 'questionnaires', id: qst.id },
+      })
+      return json(res, { prepares: 1, incomplets: e.manque.length ? 1 : 0 })
+    }
     const envois = (f.apprenants || []).map((id) => db.lire('personne', id)).filter(Boolean).map((pe) =>
       ENV.preparer({
         type: 'questionnaire-' + qst.type,
         objet: `${QS.TITRES[qst.type]} — ${f.intitule}`,
-        corps: `${ENV.formuleAppel({ nom: pe.nom.split(' ')[0] })}\n\n${qst.type === 'froid' ? 'Il y a un mois, vous suiviez la formation « ' + f.intitule + ' ». Comment cela se passe-t-il depuis ? Vos réponses (5 minutes) nous aident à améliorer nos formations.' : 'Afin de préparer au mieux la formation « ' + f.intitule + ' » et de l’adapter à vos besoins, merci de répondre à ce court questionnaire.'}\n\nRépondre : ${lien}\n\nMerci et à bientôt,\n${f.marqueBlanche ? 'L’équipe pédagogique' : 'Aurélien LUMEKA — YEBA FORMATIONS'}`,
+        corps: `${ENV.formuleAppel({ nom: pe.nom.split(' ')[0] })}\n\n${qst.type === 'froid' ? 'Il y a un mois, vous suiviez la formation « ' + f.intitule + ' ». Comment cela se passe-t-il depuis ? Vos réponses (5 minutes) nous aident à améliorer nos formations.' : 'Afin de préparer au mieux la formation « ' + f.intitule + ' » et de l’adapter à vos besoins, merci de répondre à ce court questionnaire.'}\n\nRépondre : ${lien}\n\nMerci et à bientôt,\n${signatureEnvoi}`,
         destinataire: { email: pe.email, nom: pe.nom },
         lien: { module: 'questionnaires', id: qst.id },
       }),
@@ -558,7 +707,9 @@ export async function routerPilotage(req, res, url, ip) {
       const e = db.lire('envoi', r[1])
       const pj = []
       for (const piece of e?.pieces || []) {
-        const page = piece.ref?.facture ? DOC.facture(db.lire('facture', piece.ref.facture)) : piece.ref?.audit ? DOC.devis(db.lire('audit', piece.ref.audit).devis) : null
+        const d = piece.ref?.document
+        const fd = d && db.lire('formation', d.formation)
+        const page = piece.ref?.facture ? DOC.facture(db.lire('facture', piece.ref.facture)) : piece.ref?.audit ? DOC.devis(db.lire('audit', piece.ref.audit).devis) : fd ? SD.produire(d.type, avecDossier(fd), d.personne ? db.lire('personne', d.personne) : null) : null
         if (!page) continue
         const pdf = await DOC.versPdf(page)
         pj.push(pdf ? { nom: piece.nom, type: 'application/pdf', contenu: pdf } : { nom: piece.nom.replace(/\.pdf$/, '.html'), type: 'text/html', contenu: Buffer.from(page) })
@@ -645,11 +796,160 @@ export async function routerPilotage(req, res, url, ip) {
   if (route === '/synchro/airtable' && methode === 'POST') return json(res, await CO.synchroniserAirtable())
   if (route === '/synchro/agenda' && methode === 'POST') return json(res, await CO.synchroniserAgenda())
 
+  // Documents de session
+  if ((r = m(/^\/api\/pilotage\/formations\/([A-Za-z0-9_-]{3,40})\/documents\/([a-z]{4,20})(\/envoyer)?$/))) {
+    const f = db.lire('formation', r[1])
+    if (!f) throw erreur(404, 'Formation introuvable.')
+    const type = r[2]
+    if (!SD.DOCUMENTS[type]) throw erreur(404, 'Document inconnu.')
+    if (!r[3] && methode === 'GET') {
+      const pers = SD.personneDe(f, url.searchParams.get('personne'))
+      return servirDocument(res, url, SD.produire(type, avecDossier(f), pers, { gros: url.searchParams.get('gros') === '1' }), nomFichier(`${SD.DOCUMENTS[type].titre}-${f.intitule}${pers ? '-' + pers.nom : ''}`))
+    }
+    if (r[3] && methode === 'POST') {
+      const b = await lireJson(req)
+      const pers = SD.personneDe(f, b.personne)
+      const manquent = SD.manques(type, avecDossier(f), pers)
+      if (manquent.length) throw erreur(409, 'Document incomplet : ' + manquent.join(' ; '))
+      const dest = pers ? { email: pers.email, nom: pers.nom } : { email: f.client?.email || '', nom: f.client?.contact || '' }
+      const blanche = SD.sousTraitance(f) || !!f.marqueBlanche
+      const lien = lienAcces(f, pers?.id || null)
+      const pieces = [{ nom: nomFichier(`${SD.DOCUMENTS[type].titre}-${f.intitule}`) + '.pdf', ref: { document: { formation: f.id, type, personne: pers?.id || null } } }]
+      if (type === 'convocation' && SD.documentsApplicables(f).includes('livret') && !SD.manques('livret', f).length) pieces.push({ nom: nomFichier(`Livret-accueil-${f.intitule}`) + '.pdf', ref: { document: { formation: f.id, type: 'livret', personne: null } } })
+      return json(res, ENV.preparer({ type: 'document:' + type, objet: `${SD.DOCUMENTS[type].titre} — ${f.intitule}`, corps: `${ENV.formuleAppel(dest)}\n\nVeuillez trouver ci-joint : ${pieces.map((x) => x.nom.replace(/\.pdf$/, '').replace(/-/g, ' ')).join(', ')}.\n\nVotre espace personnel (dates, lieu, documents, en grands caractères et en version audio) : ${lien}\n\nBien cordialement,\n${blanche ? f.centre?.nom || '' : `${SD.organisme().representant || 'Aurélien LUMEKA'}\n${SD.organisme().nom}`}`, destinataire: dest, pieces, lien: { module: 'formations', id: f.id } }), 201)
+    }
+  }
+  if ((r = m(/^\/api\/pilotage\/formations\/([A-Za-z0-9_-]{3,40})\/suivi\/([A-Za-z0-9_-]{3,40})$/)) && methode === 'PATCH') {
+    const f = db.lire('formation', r[1])
+    if (!f || !(f.apprenants || []).includes(r[2])) throw erreur(404, 'Stagiaire introuvable dans cette formation.')
+    const b = await lireJson(req)
+    const x = db.modifier('formation', r[1], (y) => {
+      y.suivi ||= {}
+      const s0 = y.suivi[r[2]] || {}
+      if (b.absenceHeures !== undefined) s0.absenceHeures = S.nombre(b.absenceHeures, 0, 2000)
+      if (b.resultat !== undefined) s0.resultat = ['acquis', 'partiel', 'non_acquis'].includes(b.resultat) ? b.resultat : null
+      if (b.commentaire !== undefined) s0.commentaire = S.texte(b.commentaire, 600)
+      y.suivi[r[2]] = s0
+    })
+    db.tracer('formation.suivi', { formation: r[1], personne: r[2] }, 'dirigeant')
+    return json(res, x.suivi[r[2]])
+  }
+  if ((r = m(/^\/api\/pilotage\/formations\/([A-Za-z0-9_-]{3,40})\/espace$/)) && methode === 'POST') {
+    const f = db.lire('formation', r[1])
+    if (!f) throw erreur(404, 'Formation introuvable.')
+    const b = await lireJson(req)
+    const pers = b.personne ? SD.personneDe(f, b.personne) : null
+    return json(res, { lien: lienAcces(f, pers?.id || null) })
+  }
+
+  // Signature électronique
+  if ((r = m(/^\/api\/pilotage\/formations\/([A-Za-z0-9_-]{3,40})\/signatures$/)) && methode === 'POST') {
+    const f = db.lire('formation', r[1])
+    if (!f) throw erreur(404, 'Formation introuvable.')
+    const b = await lireJson(req)
+    const pers = b.personne ? SD.personneDe(f, b.personne) : null
+    const signataire = { nom: S.texte(b.signataire?.nom || (pers ? pers.nom : f.client?.contact), 120), email: S.texte(b.signataire?.email || (pers ? pers.email : f.client?.email), 200) }
+    const sig = SIG.demander(avecDossier(f), { document: S.texte(b.document, 20), personne: pers, signataire })
+    const lien = `${URL_PUBLIQUE()}/p/?s=${S.signer('s', sig.id, SIG.DUREE_LIEN)}`
+    const blanche = SD.sousTraitance(f) || !!f.marqueBlanche
+    const envoi = ENV.preparer({ type: 'signature', objet: `À signer : ${sig.titre}`, corps: `${ENV.formuleAppel(signataire)}\n\nVoici ${sig.document === 'contrat' ? 'votre contrat' : 'la convention'} de formation « ${f.intitule} », à lire et signer en ligne (2 minutes, depuis un téléphone ou un ordinateur) :\n${lien}\n\nLe lien est personnel et valable ${SIG.DUREE_LIEN} jours. Le document peut être lu en grands caractères ou écouté.${sig.document === 'contrat' ? '\n\nVous disposerez de 10 jours après la signature pour vous rétracter (art. L.6353-5 du code du travail).' : ''}\n\nBien cordialement,\n${blanche ? '' : SD.organisme().representant || ''}`, destinataire: signataire, lien: { module: 'formations', id: f.id } })
+    return json(res, { signature: { ...sig, html: undefined }, envoi }, 201)
+  }
+  if ((r = m(/^\/api\/pilotage\/signatures\/(sig_[A-Za-z0-9_-]+)(?:\/(document|annuler))$/))) {
+    const sig = db.lire('signature', r[1])
+    if (!sig) throw erreur(404, 'Signature introuvable.')
+    if (r[2] === 'document' && methode === 'GET') return servirDocument(res, url, SIG.documentSigne(sig), nomFichier(sig.titre))
+    if (r[2] === 'annuler' && methode === 'POST') {
+      if (sig.statut !== 'a_signer') throw erreur(409, 'Seule une demande en attente s’annule.')
+      db.modifier('signature', sig.id, (x) => (x.statut = 'annulee'))
+      db.tracer('signature.annulee', { signature: sig.id }, 'dirigeant')
+      return json(res, { ok: true })
+    }
+  }
+
+  // Inscriptions en ligne
+  if (route === '/inscriptions' && methode === 'GET') {
+    const limite = Date.now() - 90 * 86400000
+    for (const i of db.lister('inscription', (x) => x.statut === 'refusee' && Date.parse(x.traiteeLe || 0) < limite)) db.supprimer('inscription', i.id) // RGPD : 3 mois après un refus
+    return json(res, db.lister('inscription').reverse().map((i) => ({ ...i, intitule: db.lire('formation', i.formation)?.intitule || '' })))
+  }
+  if ((r = m(/^\/api\/pilotage\/inscriptions\/(ins_[A-Za-z0-9_-]+)\/(accepter|refuser)$/)) && methode === 'POST') {
+    const i = db.lire('inscription', r[1])
+    if (!i || i.statut !== 'a_traiter') throw erreur(409, 'Demande déjà traitée.')
+    const b = await lireJson(req)
+    if (r[2] === 'refuser') {
+      db.modifier('inscription', i.id, (x) => Object.assign(x, { statut: 'refusee', traiteeLe: new Date().toISOString() }))
+      return json(res, { ok: true })
+    }
+    const out = CRM.inscrire(i.formation, { personneId: b.personneId, nouvelle: !!b.nouvelle, nom: i.nom, email: i.email, telephone: i.telephone, entreprise: i.entreprise })
+    if (out.aConfirmer) return json(res, out)
+    db.modifier('inscription', i.id, (x) => Object.assign(x, { statut: 'acceptee', personne: out.personne.id, traiteeLe: new Date().toISOString() }))
+    return json(res, out)
+  }
+
+  // Qualité : registres (ind. 12, 23-26, 31, 32), suggestions d'amélioration
+  if (route === '/qualite' && methode === 'GET') return json(res, { synthese: QUA.synthese(), natures: Object.fromEntries(Object.entries(QUA.NATURES).map(([k, v]) => [k, { titre: v.titre, indicateurs: v.indicateurs, supprimable: v.supprimable }])), suggestions: QUA.suggestions() })
+  if ((r = m(/^\/api\/pilotage\/registres\/([a-z]{4,20})$/))) {
+    if (!QUA.NATURES[r[1]]) throw erreur(404, 'Registre inconnu.')
+    if (methode === 'GET') return json(res, QUA.lister_(r[1]))
+    if (methode === 'POST') return json(res, QUA.ajouter(r[1], await lireJson(req, 32 * 1024)), 201)
+  }
+  if ((r = m(/^\/api\/pilotage\/registres\/([a-z]{4,20})\/document$/)) && methode === 'GET') {
+    const n = QUA.NATURES[r[1]]
+    if (!n) throw erreur(404, 'Registre inconnu.')
+    const lignes = QUA.lister_(r[1])
+    const cles = Object.keys(n.champs).filter((k) => k !== 'consentement')
+    const corps = `<h1>${S.html(n.titre)}</h1><p>Indicateur(s) Qualiopi : ${n.indicateurs.join(', ')} — ${lignes.length} entrée(s), édité le ${new Date().toLocaleDateString('fr-FR')}.</p><table><thead><tr>${cles.map((k) => `<th scope="col">${S.html(k)}</th>`).join('')}</tr></thead><tbody>${lignes.map((l) => `<tr>${cles.map((k) => `<td>${S.html(k === 'formation' ? db.lire('formation', l[k])?.intitule || '' : k === 'personne' ? db.lire('personne', l[k])?.nom || '' : l[k] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+    return servirDocument(res, url, DOC.page(n.titre, corps, { pied: 'Registre tenu dans le Pilotage — journal de preuves chaîné' }), nomFichier(n.titre))
+  }
+  if ((r = m(/^\/api\/pilotage\/registres\/(reg_[A-Za-z0-9_-]+)(?:\/(amelioration))?$/))) {
+    if (!r[2] && methode === 'PATCH') return json(res, QUA.majRegistre(r[1], await lireJson(req, 32 * 1024)))
+    if (!r[2] && methode === 'DELETE') return json(res, QUA.supprimerRegistre(r[1]))
+    if (r[2] === 'amelioration' && methode === 'POST') return json(res, QUA.versAmelioration(r[1]), 201)
+  }
+
+  // Administratif : BPF, facture électronique, prises en charge OPCO
+  if (route === '/bpf' && methode === 'GET') {
+    const annee = Q.aujourdhui().slice(0, 4) - 1
+    const b = ADM.bpf({ debut: url.searchParams.get('debut') || `${annee}-01-01`, fin: url.searchParams.get('fin') || `${annee}-12-31` })
+    if (url.searchParams.get('format') === 'csv') return envoyer(res, 200, ADM.bpfCsv(b), 'text/csv; charset=utf-8', { 'Content-Disposition': `attachment; filename="bpf-${b.periode.debut}-${b.periode.fin}.csv"` })
+    return json(res, b)
+  }
+  if ((r = m(/^\/api\/pilotage\/factures\/(fac_[A-Za-z0-9_-]+)\/cii$/)) && methode === 'GET') {
+    const fa = db.lire('facture', r[1])
+    if (!fa) throw erreur(404, 'Facture introuvable.')
+    const f = fa.formation ? db.lire('formation', fa.formation) : null
+    const complete = { ...fa, client: { ...(f?.client || {}), ...(fa.client || {}) } }
+    const pb = ADM.controleFacturX(complete)
+    if (url.searchParams.get('controle') === '1') return json(res, { problemes: pb })
+    if (pb.length) throw erreur(409, pb.join(' '))
+    return envoyer(res, 200, ADM.versCII(complete), 'application/xml; charset=utf-8', { 'Content-Disposition': `attachment; filename="${fa.numero}-cii.xml"` })
+  }
+  if (route === '/prises-en-charge' && methode === 'GET') return json(res, { dossiers: ADM.listePec(), opco: ADM.OPCO, statuts: ADM.STATUTS_PEC })
+  if (route === '/prises-en-charge' && methode === 'POST') return json(res, ADM.creerPec(await lireJson(req)), 201)
+  if ((r = m(/^\/api\/pilotage\/prises-en-charge\/(pec_[A-Za-z0-9_-]+)$/)) && methode === 'PATCH') return json(res, ADM.majPec(r[1], await lireJson(req)))
+
+  // Diagnostic « organisme de formation à part entière », équipe d'agents
+  if (route === '/diagnostic' && methode === 'GET') return json(res, DIA.verifications())
+  if ((r = m(/^\/api\/pilotage\/diagnostic\/([a-z_]{2,40})(\/tache)?$/)) && methode === 'POST') {
+    const b = await lireJson(req)
+    if (!r[2]) return json(res, DIA.cocher(r[1], b.ok, b.note))
+    const v = DIA.verifications().find((x) => x.cle === r[1])
+    if (!v) throw erreur(404, 'Vérification inconnue.')
+    return json(res, T.ajouterTache({ titre: `Diagnostic : ${v.titre}`, date: S.DATE.test(b.date) ? b.date : Q.aujourdhui(), priorite: 'normale', note: `${v.pourquoi} (${v.base})` }), 201)
+  }
+  if (route === '/agents' && methode === 'GET') return json(res, DIA.agents())
+
   // Réglages, journal
   if (route === '/reglages' && methode === 'GET') return json(res, { vendeur: { ...F.VENDEUR_DEFAUT, ...db.reglage('vendeur', {}) }, delaiPaiementJours: db.reglage('delaiPaiementJours', 30), publication: db.reglage('publication', PUBLICATION_DEFAUT) })
   if (route === '/reglages' && methode === 'PATCH') {
     const b = await lireJson(req)
-    if (b.vendeur) db.regler('vendeur', Object.fromEntries(['nom', 'adresse', 'email', 'iban', 'siret', 'nda', 'qualiopi'].filter((k) => b.vendeur[k] !== undefined).map((k) => [k, S.texte(b.vendeur[k], 200)])))
+    if (b.vendeur) {
+      const longs = { titresFormateur: 1500, conditionsAbandon: 2000, reglementInterieur: 20000 }
+      const cles = ['nom', 'adresse', 'email', 'iban', 'siret', 'nda', 'qualiopi', 'representant', 'qualite', 'telephone', 'ville', 'referentHandicap', 'referentContact', 'mediateur', 'plateformeAgreee', ...Object.keys(longs)]
+      if (b.vendeur.email && !S.EMAIL.test(b.vendeur.email)) throw erreur(400, 'Adresse e-mail invalide.')
+      db.regler('vendeur', { ...db.reglage('vendeur', {}), ...Object.fromEntries(cles.filter((k) => b.vendeur[k] !== undefined).map((k) => [k, S.texte(b.vendeur[k], longs[k] || 200)])) })
+    }
     if (b.delaiPaiementJours !== undefined) db.regler('delaiPaiementJours', S.nombre(b.delaiPaiementJours, 0, 60))
     if (b.publication) db.regler('publication', { indicateurs: Object.fromEntries(Object.keys(PUBLICATION_DEFAUT.indicateurs).map((k) => [k, !!b.publication.indicateurs?.[k]])), temoignages: !!b.publication.temoignages, masques: [].concat(b.publication.masques || []).map(String).slice(0, 500) })
     db.tracer('reglages.maj', Object.keys(b), 'dirigeant')

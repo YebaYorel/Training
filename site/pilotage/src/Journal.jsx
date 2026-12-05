@@ -15,7 +15,7 @@ export default function Journal() {
         {integrite.ok ? <ShieldCheck aria-hidden /> : <ShieldAlert aria-hidden />}
         {integrite.ok ? `Chaîne intègre : ${lignes.length} dernières entrées affichées, chaîne entière vérifiée, aucune modification après coup.` : `Rupture de la chaîne détectée à l’entrée n° ${integrite.rompuA} : une donnée a été modifiée hors du logiciel.`}
       </div>
-      <section className="carte defilement">
+      <section className="carte defilement" tabIndex={0} aria-label="Tableau (faire défiler horizontalement si besoin)">
         <table>
           <thead><tr><th>N°</th><th>Date</th><th>Acteur</th><th>Action</th><th>Détail</th></tr></thead>
           <tbody>{lignes.map((l) => (

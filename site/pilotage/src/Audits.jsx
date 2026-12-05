@@ -133,7 +133,7 @@ function EditeurDevis({ audit, recharger }) {
         <div className="carte-titre"><h2>Devis {d.numero || '(projet)'}</h2>{valide ? <span className="etiquette vert"><CheckCircle2 size={14} /> validé</span> : <span className="etiquette orange">à valider</span>}</div>
         {d.alertes?.map((a, i) => <div key={i} className="alerte orange"><AlertTriangle aria-hidden /> {a}</div>)}
         <p style={{ color: 'var(--gris)' }}>Prix repris du catalogue (Airtable) : jamais inventés par l’IA. Tout est modifiable avant validation.</p>
-        <div className="defilement"><table>
+        <div className="defilement" tabIndex={0} role="region" aria-label="Tableau (faire défiler horizontalement si besoin)"><table>
           <thead><tr><th>Désignation</th><th className="nombre">Qté</th><th>Unité</th><th className="nombre">PU HT</th><th className="nombre">Total</th><th>Source</th>{!valide && <th></th>}</tr></thead>
           <tbody>{d.lignes.map((l, i) => (
             <tr key={i}>

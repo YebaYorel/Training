@@ -15,11 +15,11 @@ export function journees(debut, fin, existantes = []) {
   return out
 }
 
-const VIDE = { intitule: '', type: 'continue', financement: 'entreprise', modalite: 'presentiel', debut: '', fin: '', lieu: '', lienVisio: '', heures: '', tarif: { unite: 'heure', montant: '' }, client: { nom: '', contact: '', email: '' }, centre: null, marqueBlanche: false, contrat: { reference: '', paye: null }, jours: [], objectifs: [] }
+const VIDE = { intitule: '', type: 'continue', financement: 'entreprise', modalite: 'presentiel', debut: '', fin: '', lieu: '', lienVisio: '', heures: '', tarif: { unite: 'heure', montant: '' }, client: { nom: '', contact: '', email: '', adresse: '', siret: '', public: false, chorus: { siret: '', codeService: '', engagement: '' } }, contenu: '', moyens: '', prerequis: '', materiel: '', modalitesEvaluation: '', tauxDistanciel: '', effectif: '', inscription: { ouverte: false, places: '' }, centre: null, marqueBlanche: false, contrat: { reference: '', paye: null }, jours: [], objectifs: [] }
 
 /** Formulaire de création / modification d'une session de formation. */
 export default function FormationFiche({ initiale, referentiels, onEnregistrer, occupe }) {
-  const [f, setF] = useState(() => ({ ...VIDE, ...initiale, tarif: { ...VIDE.tarif, ...initiale?.tarif }, client: { ...VIDE.client, ...initiale?.client }, contrat: { ...VIDE.contrat, ...initiale?.contrat } }))
+  const [f, setF] = useState(() => ({ ...VIDE, ...initiale, tarif: { ...VIDE.tarif, ...initiale?.tarif }, client: { ...VIDE.client, ...initiale?.client, chorus: { ...VIDE.client.chorus, ...initiale?.client?.chorus } }, inscription: { ...VIDE.inscription, ...initiale?.inscription }, contrat: { ...VIDE.contrat, ...initiale?.contrat } }))
   const maj = (k, v) => setF((x) => ({ ...x, [k]: v }))
   const sousTraitance = f.type === 'sous-traitance' || f.financement === 'donneur-ordre'
   const jours = journees(f.debut, f.fin, f.jours)
@@ -31,7 +31,7 @@ export default function FormationFiche({ initiale, referentiels, onEnregistrer, 
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        onEnregistrer({ ...f, jours, heures: f.heures === '' ? undefined : Number(f.heures), tarif: { unite: f.tarif.unite, montant: Number(f.tarif.montant) || 0 }, objectifs: typeof f.objectifs === 'string' ? f.objectifs.split('\n') : f.objectifs })
+        onEnregistrer({ ...f, jours, heures: f.heures === '' ? undefined : Number(f.heures), tauxDistanciel: f.modalite === 'mixte' ? (f.tauxDistanciel === '' || f.tauxDistanciel == null ? null : Number(f.tauxDistanciel)) : f.modalite === 'distanciel' ? 100 : 0, effectif: f.effectif === '' || f.effectif == null ? undefined : Number(f.effectif), inscription: { ouverte: !!f.inscription.ouverte, places: Number(f.inscription.places) || 0 }, tarif: { unite: f.tarif.unite, montant: Number(f.tarif.montant) || 0 }, objectifs: typeof f.objectifs === 'string' ? f.objectifs.split('\n') : f.objectifs })
       }}
     >
       <div className="grille g2">
@@ -63,7 +63,7 @@ export default function FormationFiche({ initiale, referentiels, onEnregistrer, 
         <fieldset className="carte" style={{ margin: '6px 0 18px' }}>
           <legend style={{ fontWeight: 700, color: 'var(--bleu)' }}>Horaires et pauses de chaque journée</legend>
           {incomplets > 0 && <div className="alerte orange" role="note">{incomplets} journée(s) sans horaires : ils ne sont jamais devinés. Saisis-les (ou coche « pas de cours »).</div>}
-          <div className="defilement">
+          <div className="defilement" tabIndex={0} role="region" aria-label="Tableau (faire défiler horizontalement si besoin)">
             <table>
               <thead><tr><th>Jour</th><th>Début</th><th>Fin</th><th>Pauses (ex. 10:15-10:30,12:00-13:00)</th><th>Pas de cours</th></tr></thead>
               <tbody>
@@ -93,11 +93,46 @@ export default function FormationFiche({ initiale, referentiels, onEnregistrer, 
         <Champ label="Durée prévue (heures)" id="ff-h" aide="Facultatif si les horaires sont saisis"><input id="ff-h" type="number" min="0" step="0.5" value={f.heures ?? ''} onChange={(e) => maj('heures', e.target.value)} /></Champ>
       </div>
 
+      <fieldset className="carte" style={{ margin: '6px 0 18px' }}>
+        <legend style={{ fontWeight: 700, color: 'var(--bleu)' }}>Programme : repris dans la convention, le contrat et le livret</legend>
+        <p className="aide-texte">Mentions obligatoires de la convention (art. D.6353-1) et du contrat avec un particulier (art. L.6353-4). Ce qui reste vide apparaît « à compléter » sur le document, jamais inventé.</p>
+        <Champ label="Contenu / programme de l’action" id="ff-contenu" aide="Une partie par ligne (ex. « Module 1 — Écoute active »)."><textarea id="ff-contenu" maxLength={4000} value={f.contenu} onChange={(e) => maj('contenu', e.target.value)} /></Champ>
+        <div className="grille g2">
+          <Champ label="Moyens pédagogiques et techniques" id="ff-moyens" aide="Salle, vidéoprojecteur, supports remis, plateforme…"><textarea id="ff-moyens" maxLength={4000} value={f.moyens} onChange={(e) => maj('moyens', e.target.value)} /></Champ>
+          <Champ label="Prérequis (niveau de connaissances préalables)" id="ff-prer" aide="« Aucun » est une réponse valable : écris-la."><textarea id="ff-prer" maxLength={4000} value={f.prerequis} onChange={(e) => maj('prerequis', e.target.value)} /></Champ>
+          <Champ label="Modalités d’évaluation des acquis" id="ff-meval" aide="Quiz, mise en situation, grille critériée…"><input id="ff-meval" type="text" maxLength={600} value={f.modalitesEvaluation} onChange={(e) => maj('modalitesEvaluation', e.target.value)} /></Champ>
+          <Champ label="Matériel à apporter (convocation)" id="ff-mat"><input id="ff-mat" type="text" maxLength={600} value={f.materiel} onChange={(e) => maj('materiel', e.target.value)} /></Champ>
+          {f.modalite === 'mixte' && <Champ label="Part de distanciel (%) *" id="ff-taux" aide="Obligatoire sur la convention d’une formation mixte."><input id="ff-taux" type="number" min="0" max="100" value={f.tauxDistanciel ?? ''} onChange={(e) => maj('tauxDistanciel', e.target.value)} /></Champ>}
+          <Champ label="Effectif maximum" id="ff-eff"><input id="ff-eff" type="number" min="0" max="500" value={f.effectif ?? ''} onChange={(e) => maj('effectif', e.target.value)} /></Champ>
+        </div>
+        {f.type === 'inter' && !f.marqueBlanche && (
+          <div className="grille g2">
+            <label className="case"><input type="checkbox" checked={!!f.inscription.ouverte} onChange={(e) => maj('inscription', { ...f.inscription, ouverte: e.target.checked })} /> <span>Ouvrir les <strong>inscriptions en ligne</strong> (chaque demande attend ton accord)</span></label>
+            <Champ label="Places ouvertes" id="ff-places"><input id="ff-places" type="number" min="0" max="500" value={f.inscription.places} onChange={(e) => maj('inscription', { ...f.inscription, places: e.target.value })} /></Champ>
+          </div>
+        )}
+      </fieldset>
+
       <div className="grille g3">
         <Champ label={sousTraitance ? 'Entreprise des stagiaires' : 'Client à facturer'} id="ff-cn"><input id="ff-cn" type="text" value={f.client.nom} onChange={(e) => maj('client', { ...f.client, nom: e.target.value })} /></Champ>
         <Champ label="Contact (Prénom Nom)" id="ff-cc" aide="Sans nom : « Madame, Monsieur »"><input id="ff-cc" type="text" value={f.client.contact} onChange={(e) => maj('client', { ...f.client, contact: e.target.value })} /></Champ>
         <Champ label="E-mail de facturation" id="ff-ce"><input id="ff-ce" type="email" value={f.client.email} onChange={(e) => maj('client', { ...f.client, email: e.target.value })} /></Champ>
       </div>
+      <div className="grille g2">
+        <Champ label="Adresse du client" id="ff-cadr" aide="Obligatoire sur la convention et la facture électronique (rue, code postal, ville)."><input id="ff-cadr" type="text" value={f.client.adresse} onChange={(e) => maj('client', { ...f.client, adresse: e.target.value })} /></Champ>
+        <Champ label="SIRET du client" id="ff-csiret" aide="14 chiffres : identifie le client dans la facture électronique."><input id="ff-csiret" type="text" inputMode="numeric" value={f.client.siret} onChange={(e) => maj('client', { ...f.client, siret: e.target.value })} /></Champ>
+      </div>
+      <label className="case" style={{ marginBottom: 12 }}>
+        <input type="checkbox" checked={!!f.client.public} onChange={(e) => maj('client', { ...f.client, public: e.target.checked })} />
+        <span>Client public (mairie, administration) : facture déposée sur <strong>Chorus Pro</strong></span>
+      </label>
+      {f.client.public && (
+        <div className="grille g3">
+          <Champ label="SIRET Chorus Pro *" id="ff-chs"><input id="ff-chs" type="text" inputMode="numeric" value={f.client.chorus.siret} onChange={(e) => maj('client', { ...f.client, chorus: { ...f.client.chorus, siret: e.target.value } })} /></Champ>
+          <Champ label="Code service" id="ff-chc" aide="Si la collectivité l’exige"><input id="ff-chc" type="text" value={f.client.chorus.codeService} onChange={(e) => maj('client', { ...f.client, chorus: { ...f.client.chorus, codeService: e.target.value } })} /></Champ>
+          <Champ label="N° d’engagement (bon de commande)" id="ff-che"><input id="ff-che" type="text" value={f.client.chorus.engagement} onChange={(e) => maj('client', { ...f.client, chorus: { ...f.client.chorus, engagement: e.target.value } })} /></Champ>
+        </div>
+      )}
       {sousTraitance && (
         <div className="grille g3">
           <Champ label="Centre donneur d’ordre (facturé)" id="ff-ctn"><input id="ff-ctn" type="text" value={f.centre?.nom || ''} onChange={(e) => maj('centre', { ...f.centre, nom: e.target.value })} /></Champ>

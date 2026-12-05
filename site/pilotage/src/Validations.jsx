@@ -24,7 +24,7 @@ function Envoi({ e, recharger, brevo }) {
       <p style={{ margin: '0 0 6px' }}>
         À : {e.destinataire.nom || <span className="etiquette orange">nom inconnu → « Madame, Monsieur »</span>} {e.destinataire.email ? `<${e.destinataire.email}>` : <span className="etiquette rouge"><MailWarning size={14} /> adresse à saisir</span>}
       </p>
-      <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', background: '#f8f9fc', padding: 14, borderRadius: 10, margin: '8px 0', maxHeight: 260, overflow: 'auto' }}>{e.corps}</pre>
+      <pre tabIndex={0} aria-label="Texte de l’e-mail" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontFamily: 'inherit', background: '#f8f9fc', padding: 14, borderRadius: 10, margin: '8px 0', maxHeight: 260, overflow: 'auto' }}>{e.corps}</pre>
       {e.pieces?.length > 0 && <p><Paperclip size={16} style={{ verticalAlign: '-3px' }} /> {e.pieces.map((p) => p.nom).join(', ')}</p>}
       <div className="boutons">
         <button className="bouton" disabled={occupe || !e.destinataire.email} onClick={valider}><Send /> {brevo ? 'Valider et envoyer' : 'Valider (fichier .eml)'}</button>

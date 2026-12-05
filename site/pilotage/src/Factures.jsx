@@ -30,7 +30,7 @@ function Detail({ id, aller, services }) {
       {x.alertes?.map((a, i) => <div key={i} className="alerte orange"><AlertTriangle aria-hidden /> {a}</div>)}
       <section className="carte">
         <div className="carte-titre"><h2>Lignes</h2><Loi>TVA : art. 293 B du CGI</Loi></div>
-        <div className="defilement"><table>
+        <div className="defilement" tabIndex={0} role="region" aria-label="Tableau (faire défiler horizontalement si besoin)"><table>
           <thead><tr><th>Désignation</th><th className="nombre">Quantité</th><th>Unité</th><th className="nombre">Prix unitaire HT</th><th className="nombre">Total</th>{brouillon && <th></th>}</tr></thead>
           <tbody>{ls.map((l, i) => (
             <tr key={i}>
@@ -118,7 +118,7 @@ export default function Factures({ cible, aller, services }) {
       </div>
       <div className="alerte"><AlertTriangle aria-hidden /> Facturation électronique : réception obligatoire depuis le 1er septembre 2026 ; émission obligatoire pour les TPE-PME au 1er septembre 2027, via une plateforme agréée. Le Pilotage prépare les données ; le choix de la plateforme reste à faire.</div>
       <Erreur texte={l.erreur} />
-      <section className="carte defilement">
+      <section className="carte defilement" tabIndex={0} aria-label="Tableau (faire défiler horizontalement si besoin)">
         {fs.length ? (
           <table><thead><tr><th>Numéro</th><th>Client</th><th className="nombre">HT</th><th>Échéance</th><th>Statut</th></tr></thead>
             <tbody>{fs.map((x) => (

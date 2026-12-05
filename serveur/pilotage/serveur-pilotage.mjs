@@ -39,7 +39,7 @@ export function demarrerPilotage(port = PORT, hote = E.HOTE || '127.0.0.1') {
     try {
       const url = new URL(req.url, 'http://local')
       const ip = adresseClient(req)
-      if (url.pathname.startsWith('/api/pilotage/') || url.pathname.startsWith('/p/api/')) {
+      if (url.pathname.startsWith('/api/pilotage/') || url.pathname.startsWith('/p/api/') || url.pathname.startsWith('/p/doc/')) {
         if ((await routerPilotage(req, res, url, ip)) === false) erreurJson(res, { code: 404, message: 'Introuvable.' })
         return
       }
