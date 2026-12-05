@@ -48,3 +48,9 @@ livrables-prives/
 !site/public/**/*.pdf
 dist-client/
 dist-ssr/
+
+# Pilotage : données personnelles et build, jamais dans Git
+donnees-pilotage/
+dist-pilotage/
+*.sqlite
+*.sqlite-*

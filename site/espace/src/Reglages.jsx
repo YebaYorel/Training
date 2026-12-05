@@ -4,6 +4,17 @@ import { DatabaseBackup, History, KeyRound, Lock, Trash2, Upload } from 'lucide-
 import { changerPin, exporterSauvegarde, importerSauvegarde, ouvrirCoffre, reinitialiser } from './stockage.js'
 import { telecharger } from './ui.jsx'
 
+// Une sauvegarde importée est une donnée externe : on retire les clés qui pourraient polluer les prototypes.
+function assainir(v) {
+  if (Array.isArray(v)) return v.map(assainir)
+  if (v && typeof v === 'object') {
+    const o = {}
+    for (const [k, x] of Object.entries(v)) if (!['__proto__', 'constructor', 'prototype'].includes(k)) o[k] = assainir(x)
+    return o
+  }
+  return v
+}
+
 export default function Reglages({ donnees, remplacer, verrouiller, demo }) {
   const [mdp, setMdp] = useState('')
   const [message, setMessage] = useState(null)
@@ -25,7 +36,7 @@ export default function Reglages({ donnees, remplacer, verrouiller, demo }) {
     try {
       const d = await importerSauvegarde(await f.text(), mdp)
       if (!confirm(`Remplacer toutes les données actuelles par la sauvegarde (${d.sessions?.length ?? 0} sessions, ${d.apprenants?.length ?? 0} stagiaires) ?`)) return
-      remplacer(d)
+      remplacer(assainir(d))
       dire(true, 'Sauvegarde restaurée.')
     } catch (err) {
       dire(false, err.message)
@@ -33,7 +44,7 @@ export default function Reglages({ donnees, remplacer, verrouiller, demo }) {
   }
   async function pin(e) {
     e.preventDefault()
-    if (!/^\d{8,12}$/.test(nouveau)) return dire(false, 'Le nouveau code doit contenir 8 à 12 chiffres.')
+    if (!/^.{12,128}$/su.test(nouveau)) return dire(false, 'Le nouveau code doit être une phrase de passe d’au moins 12 caractères.')
     try {
       const { brut } = await ouvrirCoffre(ancien)
       await changerPin(brut, nouveau)
@@ -82,8 +93,8 @@ export default function Reglages({ donnees, remplacer, verrouiller, demo }) {
           <section className="carte">
             <h2><KeyRound size={20} aria-hidden="true" /> Code personnel</h2>
             <form onSubmit={pin}>
-              <label className="champ" htmlFor="pin-a"><span>Code actuel</span><input id="pin-a" type="password" inputMode="numeric" value={ancien} onChange={(e) => setAncien(e.target.value.replace(/\D/g, ''))} maxLength={12} autoComplete="current-password" /></label>
-              <label className="champ" htmlFor="pin-n2"><span>Nouveau code</span><input id="pin-n2" type="password" inputMode="numeric" value={nouveau} onChange={(e) => setNouveau(e.target.value.replace(/\D/g, ''))} maxLength={12} autoComplete="new-password" /></label>
+              <label className="champ" htmlFor="pin-a"><span>Code actuel</span><input id="pin-a" type="password" value={ancien} onChange={(e) => setAncien(e.target.value)} maxLength={128} autoComplete="current-password" /></label>
+              <label className="champ" htmlFor="pin-n2"><span>Nouveau code</span><input id="pin-n2" type="password" value={nouveau} onChange={(e) => setNouveau(e.target.value)} maxLength={128} autoComplete="new-password" /></label>
               <button className="bouton">Changer le code</button>
             </form>
           </section>

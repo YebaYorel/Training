@@ -45,6 +45,9 @@ function repondre(res, code, corps, req) {
   res.setHeader('Content-Type', 'application/json; charset=utf-8')
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('Cache-Control', 'no-store')
+  res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'")
+  res.setHeader('X-Frame-Options', 'DENY')
+  res.setHeader('Referrer-Policy', 'no-referrer')
   res.statusCode = code
   res.end(JSON.stringify(corps))
 }
@@ -106,12 +109,15 @@ async function airtable(chemin, options = {}) {
   })
   return r.ok ? r.json() : null
 }
+// Valeur insérée dans une formule Airtable : guillemets et barres obliques échappés (défense en profondeur
+// contre l'injection de formule, même si les appelants valident déjà le format).
+const formule = (v) => String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'")
 async function dejaClientCarburant(siret) {
-  const j = await airtable(`?maxRecords=1&filterByFormula=${encodeURIComponent(`AND({SIRET client}='${siret}',{Offre}='carburant')`)}`)
+  const j = await airtable(`?maxRecords=1&filterByFormula=${encodeURIComponent(`AND({SIRET client}='${formule(siret)}',{Offre}='carburant')`)}`)
   return j ? j.records.length > 0 : true // sans registre : pas de 1er mois à 1 € (évite l'abus)
 }
 async function enregistrerLicence(charge, montant) {
-  const existe = await airtable(`?maxRecords=1&filterByFormula=${encodeURIComponent(`{Référence paiement}='${charge.lic}'`)}`)
+  const existe = await airtable(`?maxRecords=1&filterByFormula=${encodeURIComponent(`{Référence paiement}='${formule(charge.lic)}'`)}`)
   if (!existe || existe.records.length) return
   await airtable('', {
     method: 'POST',
@@ -243,6 +249,7 @@ async function routeur(req, res) {
   }
 
   if (req.method === 'POST' && url.pathname === '/api/ia') {
+    if (!limite('ia-ip:' + ip, 120, 3600000)) return repondre(res, 429, { erreur: 'Trop de demandes, réessayez plus tard.' }, req)
     const b = await lireJson(req, 24000)
     const v = await verifier(b.licence, texte(b.poste, 14))
     if (!v.ok) return repondre(res, 403, { erreur: v.raison }, req)

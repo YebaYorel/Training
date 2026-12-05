@@ -1,0 +1,627 @@
+// Routes HTTP du moteur Pilotage.
+//   /api/pilotage/*  : réservé au dirigeant (session + double authentification + en-tête anti-CSRF)
+//   /p/*             : pages publiques des apprenants (liens et QR codes signés, aucun compte)
+//   /                : l'application (fichiers statiques de dist-pilotage/)
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { extname, join, normalize, resolve } from 'node:path'
+import QRCode from 'qrcode'
+import * as db from './entrepot.mjs'
+import * as S from './securite.mjs'
+import * as Q from './qualiopi.mjs'
+import * as QS from './questionnaires.mjs'
+import * as D from './direct.mjs'
+import * as T from './taches.mjs'
+import * as F from './facturation.mjs'
+import * as CRM from './crm.mjs'
+import * as IA from './ia.mjs'
+import * as ENV from './envois.mjs'
+import * as CO from './connecteurs.mjs'
+import * as DOC from './documents.mjs'
+import * as AUD from './audits.mjs'
+
+const E = process.env
+const RACINE_APPLI = resolve(E.PILOTAGE_APPLI || 'dist-pilotage')
+const FICHIERS = () => resolve(E.PILOTAGE_FICHIERS || 'donnees-pilotage/fichiers')
+const URL_PUBLIQUE = () => (E.PILOTAGE_URL || 'http://127.0.0.1:8788').replace(/\/$/, '')
+
+const ENTETES = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()',
+  ...(E.PILOTAGE_DEV === '1' ? {} : { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' }),
+}
+const CSP_APPLI = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+const CSP_DOCUMENT = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'; sandbox allow-modals"
+
+function envoyer(res, code, corps, type = 'application/json; charset=utf-8', extra = {}) {
+  res.writeHead(code, { ...ENTETES, 'Cache-Control': 'no-store', 'Content-Type': type, ...extra, ...(type.startsWith('application/json') ? { 'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'" } : {}) })
+  res.end(type.startsWith('application/json') ? JSON.stringify(corps) : corps)
+}
+const json = (res, corps, code = 200) => envoyer(res, code, corps)
+const erreur = (code, message) => Object.assign(new Error(message), { code })
+
+async function lireCorps(req, max) {
+  const morceaux = []
+  let taille = 0
+  for await (const m of req) {
+    taille += m.length
+    if (taille > max) throw erreur(413, 'Fichier ou requête trop volumineux.')
+    morceaux.push(m)
+  }
+  return Buffer.concat(morceaux)
+}
+async function lireJson(req, max = 256 * 1024) {
+  if (!String(req.headers['content-type'] || '').startsWith('application/json')) throw erreur(415, 'JSON attendu.')
+  try {
+    return JSON.parse((await lireCorps(req, max)).toString('utf8') || '{}')
+  } catch (e) {
+    if (e.code === 413) throw e
+    throw erreur(400, 'JSON invalide.')
+  }
+}
+
+/* ---------- Images : contrôle par signature binaire, suppression des métadonnées de localisation ---------- */
+function typeImage(b) {
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg'
+  if (b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png'
+  if (b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') return 'image/webp'
+  if (b.toString('latin1', 0, 4) === '%PDF') return 'application/pdf'
+  return null
+}
+/** Retire les segments EXIF/XMP d'un JPEG (coordonnées GPS du téléphone) : RGPD, minimisation. */
+export function sansExif(b) {
+  if (b[0] !== 0xff || b[1] !== 0xd8) return b
+  const morceaux = [b.subarray(0, 2)]
+  let p = 2
+  while (p + 4 <= b.length && b[p] === 0xff) {
+    const marqueur = b[p + 1]
+    if (marqueur === 0xda) break // début des données d'image
+    const l = b.readUInt16BE(p + 2)
+    if (marqueur !== 0xe1) morceaux.push(b.subarray(p, p + 2 + l))
+    p += 2 + l
+  }
+  morceaux.push(b.subarray(p))
+  return Buffer.concat(morceaux)
+}
+
+function stockerFichier(octets, type, meta) {
+  const id = db.nouvelId('fic_')
+  mkdirSync(FICHIERS(), { recursive: true, mode: 0o700 })
+  writeFileSync(join(FICHIERS(), id), octets, { mode: 0o600 })
+  const empreinte = createHash('sha256').update(octets).digest('hex')
+  db.enregistrer('fichier', { id, type, taille: octets.length, empreinte, ...meta })
+  db.tracer('fichier.depose', { fichier: id, empreinte, ...meta }, 'dirigeant')
+  return { id, empreinte }
+}
+
+/* ---------- Accès dirigeant ---------- */
+function exigerDirigeant(req) {
+  if (!S.sessionValide(req)) throw erreur(401, 'Session expirée : reconnectez-vous.')
+  if (!['GET', 'HEAD'].includes(req.method)) {
+    if (req.headers['x-pilotage'] !== '1') throw erreur(403, 'Requête refusée (protection CSRF).')
+    const o = req.headers.origin
+    if (o && o !== URL_PUBLIQUE() && !(E.PILOTAGE_DEV === '1' && /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(o))) throw erreur(403, 'Origine refusée.')
+  }
+}
+
+async function connexion(req, res, ip) {
+  if (!S.limite('cnx:' + ip, 5, 15 * 60000) || !S.limite('cnx:tous', 30, 15 * 60000)) throw erreur(429, 'Trop de tentatives : patientez 15 minutes.')
+  if (!E.PILOTAGE_MOT_DE_PASSE_HASH) throw erreur(503, 'Moteur non initialisé : lancez « npm run pilotage -- init ».')
+  const b = await lireJson(req, 4096)
+  const okMdp = await S.verifierMotDePasse(String(b.motDePasse || ''), E.PILOTAGE_MOT_DE_PASSE_HASH)
+  if (!E.PILOTAGE_TOTP_SECRET && E.PILOTAGE_DEV !== '1') throw erreur(503, 'Double authentification non configurée : lancez « npm run pilotage -- init ».')
+  // Le code 2FA n'est vérifié (et donc consommé, anti-rejeu) qu'après une phrase de passe correcte
+  const okCode = okMdp && (E.PILOTAGE_TOTP_SECRET ? S.verifierTotp(E.PILOTAGE_TOTP_SECRET, String(b.code || '')) : true)
+  if (!okMdp || !okCode) {
+    db.tracer('connexion.echec', { ip: createHash('sha256').update(ip).digest('hex').slice(0, 12) }, 'inconnu')
+    throw erreur(401, 'Identifiants incorrects.')
+  }
+  const jeton = S.ouvrirSession()
+  db.tracer('connexion', {}, 'dirigeant')
+  envoyer(res, 200, JSON.stringify({ ok: true }), 'application/json; charset=utf-8', { 'Set-Cookie': S.cookieSession(jeton) })
+}
+
+/* ---------- Tableau de bord ---------- */
+function tableau() {
+  const auj = Q.aujourdhui()
+  const demain = new Date(Date.parse(auj + 'T12:00:00Z') + 86400000).toISOString().slice(0, 10)
+  const formations = db.lister('formation', (f) => f.statut !== 'annulee')
+  const enrichies = formations.map((f) => {
+    const c = Q.controler(f, auj)
+    const { debut, fin } = Q.bornes(f)
+    return { id: f.id, intitule: f.intitule, type: f.type, modalite: f.modalite, debut, fin, lieu: f.lieu, client: f.client?.nom || f.centre?.nom || '', apprenants: (f.apprenants || []).length, score: c.score, retards: c.retards.length, bloquants: c.bloquants.length, marqueBlanche: !!f.marqueBlanche }
+  })
+  const factures = db.lister('facture')
+  const annee = auj.slice(0, 4)
+  const emises = factures.filter((x) => x.statut !== 'brouillon' && x.date?.startsWith(annee))
+  const reponses = db.lister('reponse', (r) => r.type === 'chaud')
+  const notes = reponses.map((r) => r.reponses.global).filter((v) => v !== undefined)
+  return {
+    aujourdhui: auj,
+    demain,
+    taches: { aujourdhui: T.tachesDu(auj, auj), demain: T.tachesDu(demain, auj) },
+    formations: {
+      enCours: enrichies.filter((f) => f.debut && f.debut <= auj && f.fin >= auj),
+      aVenir: enrichies.filter((f) => f.debut > auj).sort((a, b) => a.debut.localeCompare(b.debut)).slice(0, 8),
+      aSolder: enrichies.filter((f) => f.fin && f.fin < auj && (f.retards || f.bloquants)).slice(0, 8),
+    },
+    chiffres: {
+      caEmis: Math.round(emises.reduce((s, x) => s + x.ht, 0)),
+      encaisse: Math.round(emises.reduce((s, x) => s + (x.encaisse || 0), 0)),
+      resteDu: Math.round(emises.filter((x) => x.statut !== 'payee').reduce((s, x) => s + (x.reste ?? x.ttc), 0)),
+      brouillons: factures.filter((x) => x.statut === 'brouillon').length,
+      satisfaction: notes.length ? Math.round((notes.filter((v) => v >= 3).length / notes.length) * 100) : null,
+      formationsAnnee: enrichies.filter((f) => f.debut?.startsWith(annee)).length,
+      stagiairesAnnee: enrichies.filter((f) => f.debut?.startsWith(annee)).reduce((s, f) => s + f.apprenants, 0),
+      conformiteMoyenne: enrichies.length ? Math.round(enrichies.reduce((s, f) => s + f.score, 0) / enrichies.length) : 100,
+    },
+    envoisAValider: ENV.aValider().length,
+    synchro: db.reglage('derniereSynchro'),
+  }
+}
+
+/* ---------- Formations ---------- */
+function nettoyerFormation(b, existante = {}) {
+  const f = { ...existante }
+  if (b.intitule !== undefined) f.intitule = S.texte(b.intitule, 200)
+  if (b.type !== undefined) f.type = Q.TYPES[b.type] ? b.type : 'continue'
+  if (b.financement !== undefined) f.financement = Q.FINANCEMENTS[b.financement] ? b.financement : 'entreprise'
+  if (b.modalite !== undefined) f.modalite = Q.MODALITES[b.modalite] ? b.modalite : 'presentiel'
+  for (const k of ['lieu', 'horaires', 'lienVisio', 'notes']) if (b[k] !== undefined) f[k] = S.texte(b[k], 600)
+  if (b.lienVisio && !/^https:\/\/meet\.google\.com\/[a-z-]+$/.test(f.lienVisio)) f.lienVisio = ''
+  for (const k of ['debut', 'fin']) if (b[k] !== undefined) f[k] = S.DATE.test(b[k]) ? b[k] : null
+  if (b.statut !== undefined) f.statut = ['prevue', 'en_cours', 'terminee', 'annulee'].includes(b.statut) ? b.statut : 'prevue'
+  if (b.marqueBlanche !== undefined) f.marqueBlanche = !!b.marqueBlanche
+  if (b.heures !== undefined) f.heures = S.nombre(b.heures, 0, 2000)
+  if (b.objectifs !== undefined) f.objectifs = [].concat(b.objectifs).map((o) => S.texte(o, 400)).filter(Boolean).slice(0, 12)
+  if (b.tarif !== undefined) f.tarif = { unite: ['heure', 'jour', 'forfait', 'stagiaire'].includes(b.tarif.unite) ? b.tarif.unite : 'heure', montant: S.nombre(b.tarif.montant, 0, 1e6) }
+  for (const k of ['client', 'centre']) if (b[k] !== undefined) f[k] = b[k] ? Object.fromEntries(['nom', 'contact', 'email', 'telephone', 'adresse', 'siret'].map((x) => [x, S.texte(b[k][x], 200)])) : null
+  if (b.contrat !== undefined) f.contrat = { reference: S.texte(b.contrat?.reference, 120), paye: b.contrat?.paye === true ? true : b.contrat?.paye === false ? false : null }
+  if (b.jours !== undefined) f.jours = [].concat(b.jours).slice(0, 260).filter((j) => S.DATE.test(j.date)).map((j) => ({ date: j.date, debut: /^\d{2}:\d{2}$/.test(j.debut) ? j.debut : '08:30', fin: /^\d{2}:\d{2}$/.test(j.fin) ? j.fin : '16:30', pauses: S.texte(j.pauses, 60), ...(j.absente ? { absente: true } : {}) }))
+  if (b.referentiel !== undefined) f.referentiel = b.referentiel ? { type: S.texte(b.referentiel.type, 20), code: S.texte(b.referentiel.code, 40) } : null
+  return f
+}
+
+function detailFormation(f) {
+  const personnes = (f.apprenants || []).map((id) => db.lire('personne', id)).filter(Boolean).map((p) => ({ id: p.id, nom: p.nom, email: p.email, entreprise: p.entreprise }))
+  return {
+    ...f,
+    personnes,
+    controle: Q.controler(f),
+    questionnaires: db.lister('questionnaire', (x) => x.formation === f.id).map((x) => ({ id: x.id, type: x.type, titre: x.titre, reponses: db.lister('reponse', (r) => r.questionnaire === x.id).length, lien: `${URL_PUBLIQUE()}/p/?q=${S.signer('q', x.id, x.type === 'froid' ? 90 : 30)}` })),
+    emargements: db.lister('fichier', (x) => x.formation === f.id && x.categorie === 'emargement').map(({ id, date, demi, empreinte, cree }) => ({ id, date, demi, empreinte, cree })),
+    seances: db.lister('seance', (x) => x.formation === f.id),
+    factures: db.lister('facture', (x) => x.formation === f.id).map(({ id, numero, statut, ht, echeance, reste }) => ({ id, numero, statut, ht, echeance, reste })),
+  }
+}
+
+/* ---------- Routeur ---------- */
+export async function routerPilotage(req, res, url, ip) {
+  const p = url.pathname
+  const m = (re) => re.exec(p)
+  const methode = req.method
+  let r
+
+  /* ===== Public : apprenants ===== */
+  if (p.startsWith('/p/') && p !== '/p/') {
+    if (!S.limite('pub:' + ip, 600, 3600000)) throw erreur(429, 'Trop de requêtes.')
+    if ((r = m(/^\/p\/api\/q\/([^/]+)$/))) {
+      const id = S.verifierJeton(decodeURIComponent(r[1]), 'q')
+      const qst = id && db.lire('questionnaire', id)
+      if (!qst || !qst.ouvert) throw erreur(404, 'Ce questionnaire n’est plus disponible.')
+      const f = db.lire('formation', qst.formation)
+      if (methode === 'GET') return json(res, { titre: qst.titre, type: qst.type, marque: !f?.marqueBlanche, formation: f?.intitule, questions: qst.questions.map(({ bonne, explication, ...x }) => x) })
+      if (methode === 'POST') {
+        if (!S.limite('rep:' + ip + ':' + id, 5, 3600000)) throw erreur(429, 'Vous avez déjà répondu plusieurs fois.')
+        const b = await lireJson(req, 64 * 1024)
+        const v = QS.validerReponses(qst, b.reponses)
+        if (v.erreur) throw erreur(400, v.erreur)
+        QS.enregistrerReponse(qst, S.texte(b.participant, 60) || 'Anonyme', v.reponses)
+        const cle = Q.piecePourQuestionnaire[qst.type]
+        if (cle) db.modifier('formation', qst.formation, (x) => ((x.pieces ||= {})[cle] = { ...(x.pieces[cle] || {}), recu: (x.pieces[cle]?.recu || 0) + 1 }))
+        return json(res, { ok: true, merci: 'Merci ! Vos réponses sont enregistrées.' })
+      }
+    }
+    if ((r = m(/^\/p\/api\/salle\/([A-Za-z0-9]{6})\/rejoindre$/)) && methode === 'POST') {
+      if (!S.limite('join:' + ip, 20, 600000)) throw erreur(429, 'Trop de tentatives.')
+      const b = await lireJson(req, 2048)
+      return json(res, D.rejoindre(r[1], b.pseudo))
+    }
+    if ((r = m(/^\/p\/api\/salle\/([A-Za-z0-9]{6})\/flux$/)) && methode === 'GET') {
+      if (!D.ecouter(r[1], url.searchParams.get('p'), res)) throw erreur(404, 'Salle introuvable.')
+      return
+    }
+    if ((r = m(/^\/p\/api\/salle\/([A-Za-z0-9]{6})\/repondre$/)) && methode === 'POST') {
+      const b = await lireJson(req, 32 * 1024)
+      return json(res, D.repondre(r[1], String(b.p || ''), b.reponse))
+    }
+    if (p === '/p/api/site' && methode === 'GET') return json(res, publicationSite())
+    throw erreur(404, 'Introuvable.')
+  }
+
+  /* ===== Dirigeant ===== */
+  if (!p.startsWith('/api/pilotage/')) return false
+  const route = p.slice('/api/pilotage'.length)
+  if (route === '/connexion' && methode === 'POST') return connexion(req, res, ip)
+  if (route === '/etat' && methode === 'GET') {
+    return json(res, { connecte: S.sessionValide(req), deuxFacteurs: !!E.PILOTAGE_TOTP_SECRET, services: { ia: IA.iaDisponible(), brevo: !!(E.BREVO_API_KEY && E.EXPEDITEUR_EMAIL), agenda: !!E.AGENDA_ICS_URL, revolut: !!E.REVOLUT_API_KEY, airtable: !!E.AIRTABLE_TOKEN }, types: Q.TYPES, financements: Q.FINANCEMENTS, modalites: Q.MODALITES })
+  }
+  exigerDirigeant(req)
+  if (route === '/deconnexion' && methode === 'POST') {
+    S.fermerSession(req)
+    return envoyer(res, 200, JSON.stringify({ ok: true }), 'application/json; charset=utf-8', { 'Set-Cookie': S.cookieSession('', true) })
+  }
+  if (route === '/tableau' && methode === 'GET') return json(res, tableau())
+
+  // Tâches
+  if (route === '/taches' && methode === 'GET') return json(res, T.tachesDu(S.DATE.test(url.searchParams.get('date')) ? url.searchParams.get('date') : Q.aujourdhui()))
+  if (route === '/taches' && methode === 'POST') {
+    const b = await lireJson(req)
+    if (!S.DATE.test(b.date) || !S.texte(b.titre)) throw erreur(400, 'Titre et date requis.')
+    return json(res, T.ajouterTache({ titre: S.texte(b.titre, 300), date: b.date, priorite: ['haute', 'normale', 'basse'].includes(b.priorite) ? b.priorite : 'normale', note: S.texte(b.note, 1000) }))
+  }
+  if ((r = m(/^\/api\/pilotage\/taches\/((?:auto:[^/]{3,200})|tch_[A-Za-z0-9_-]+)$/))) {
+    const id = decodeURIComponent(r[1])
+    if (methode === 'PATCH') {
+      const b = await lireJson(req)
+      const maj = {}
+      if (b.faite !== undefined) maj.faite = !!b.faite
+      if (b.titre !== undefined) maj.titre = S.texte(b.titre, 300)
+      if (b.note !== undefined) maj.note = S.texte(b.note, 1000)
+      if (b.reporteeA !== undefined) maj.reporteeA = S.DATE.test(b.reporteeA) ? b.reporteeA : null
+      if (b.date !== undefined && S.DATE.test(b.date) && id.startsWith('tch_')) maj.date = b.date
+      return json(res, T.majTache(id, maj))
+    }
+    if (methode === 'DELETE') return json(res, { ok: T.supprimerTacheManuelle(id) })
+  }
+
+  // Formations
+  if (route === '/formations' && methode === 'GET') return json(res, db.lister('formation').map((f) => ({ ...f, controle: Q.controler(f) })))
+  if (route === '/formations' && methode === 'POST') {
+    const f = nettoyerFormation(await lireJson(req), { statut: 'prevue', pieces: {}, apprenants: [], jours: [] })
+    if (!f.intitule) throw erreur(400, 'Intitulé requis.')
+    if (!f.jours.length && f.debut) f.jours = CO.joursOuvres(f.debut, f.fin, f.horaires)
+    const res2 = db.enregistrer('formation', { ...f, id: db.nouvelId('for_') })
+    db.tracer('formation.creee', { formation: res2.id, intitule: res2.intitule }, 'dirigeant')
+    return json(res, detailFormation(res2), 201)
+  }
+  if ((r = m(/^\/api\/pilotage\/formations\/([A-Za-z0-9_-]{3,40})$/))) {
+    const f = db.lire('formation', r[1])
+    if (!f) throw erreur(404, 'Formation introuvable.')
+    if (methode === 'GET') return json(res, detailFormation(f))
+    if (methode === 'PATCH') {
+      const maj = nettoyerFormation(await lireJson(req), f)
+      db.tracer('formation.modifiee', { formation: f.id }, 'dirigeant')
+      return json(res, detailFormation(db.enregistrer('formation', maj)))
+    }
+  }
+  if ((r = m(/^\/api\/pilotage\/formations\/([A-Za-z0-9_-]{3,40})\/pieces\/([a-z_]{3,40})$/)) && methode === 'POST') {
+    const b = await lireJson(req)
+    if (!Q.PIECES.some((x) => x.cle === r[2])) throw erreur(400, 'Pièce inconnue.')
+    const f = db.modifier('formation', r[1], (x) => ((x.pieces ||= {})[r[2]] = { fait: !!b.fait, date: b.fait ? Q.aujourdhui() : null, note: S.texte(b.note, 500) }))
+    if (!f) throw erreur(404, 'Formation introuvable.')
+    db.tracer('piece.maj', { formation: r[1], piece: r[2], fait: !!b.fait }, 'dirigeant')
+    return json(res, detailFormation(f))
+  }
+  if ((r = m(/^\/api\/pilotage\/formations\/([A-Za-z0-9_-]{3,40})\/apprenants$/)) && methode === 'POST') {
+    const b = await lireJson(req)
+    const infos = { nom: S.texte(b.nom, 120), email: S.EMAIL.test(b.email || '') ? b.email : '', telephone: S.texte(b.telephone, 30), entreprise: S.texte(b.entreprise, 160), fonction: S.texte(b.fonction, 120) }
+    if (!b.personneId && infos.nom.length < 3) throw erreur(400, 'Nom et prénom requis.')
+    return json(res, CRM.inscrire(r[1], { ...infos, personneId: S.ID.test(b.personneId || '') ? b.personneId : undefined, nouvelle: b.nouvelle === true }))
+  }
+  if ((r = m(/^\/api\/pilotage\/formations\/([A-Za-z0-9_-]{3,40})\/apprenants\/([A-Za-z0-9_-]{3,40})$/)) && methode === 'DELETE') {
+    CRM.desinscrire(r[1], r[2])
+    return json(res, { ok: true })
+  }
+  // Émargement : photo, scan ou capture d'écran (8 Mo max), par demi-journée
+  if ((r = m(/^\/api\/pilotage\/formations\/([A-Za-z0-9_-]{3,40})\/emargements$/)) && methode === 'POST') {
+    const f = db.lire('formation', r[1])
+    if (!f) throw erreur(404, 'Formation introuvable.')
+    const date = url.searchParams.get('date')
+    const demi = url.searchParams.get('demi')
+    if (!S.DATE.test(date) || !['matin', 'apres-midi', 'journee'].includes(demi)) throw erreur(400, 'Date et demi-journée requises.')
+    let octets = await lireCorps(req, 8 * 1024 * 1024)
+    const type = typeImage(octets)
+    if (!type) throw erreur(415, 'Formats acceptés : photo JPEG, PNG, WebP ou PDF.')
+    if (type === 'image/jpeg') octets = sansExif(octets)
+    const fic = stockerFichier(octets, type, { formation: f.id, categorie: 'emargement', date, demi })
+    const toutes = (f.jours || []).every((j) => db.lister('fichier', (x) => x.formation === f.id && x.categorie === 'emargement' && x.date === j.date).length > 0)
+    if (toutes && f.jours?.length) db.modifier('formation', f.id, (x) => ((x.pieces ||= {}).emargement = { fait: true, date: Q.aujourdhui(), note: 'Toutes les journées ont leur émargement' }))
+    return json(res, { ...fic, completes: toutes }, 201)
+  }
+  if ((r = m(/^\/api\/pilotage\/fichiers\/(fic_[A-Za-z0-9_-]+)$/)) && methode === 'GET') {
+    const fic = db.lire('fichier', r[1])
+    if (!fic) throw erreur(404, 'Fichier introuvable.')
+    return envoyer(res, 200, readFileSync(join(FICHIERS(), fic.id)), fic.type, { 'Content-Security-Policy': "default-src 'none'; sandbox", 'Content-Disposition': `inline; filename="${fic.categorie}-${fic.date || ''}-${fic.demi || ''}${fic.type === 'application/pdf' ? '.pdf' : ''}"` })
+  }
+  // Séance à distance (journal Qualiopi)
+  if ((r = m(/^\/api\/pilotage\/formations\/([A-Za-z0-9_-]{3,40})\/seances$/)) && methode === 'POST') {
+    const f = db.lire('formation', r[1])
+    if (!f) throw erreur(404, 'Formation introuvable.')
+    const b = await lireJson(req, 600 * 1024)
+    if (!S.DATE.test(b.date)) throw erreur(400, 'Date requise.')
+    const s = {
+      formation: f.id,
+      date: b.date,
+      debut: S.texte(b.debut, 5),
+      fin: S.texte(b.fin, 5),
+      outil: 'Google Meet',
+      lien: f.lienVisio || '',
+      participants: [].concat(b.participants || []).map((x) => ({ nom: S.texte(x.nom, 80), arrivee: S.texte(x.arrivee, 5), depart: S.texte(x.depart, 5) })).slice(0, 60),
+      deroule: [].concat(b.deroule || []).map((x) => ({ heure: S.texte(x.heure, 5), sujet: S.texte(x.sujet, 400) })).slice(0, 80),
+      transcription: S.texte(b.transcription, 500000),
+      consentementEnregistrement: b.transcription ? b.consentement === true : null,
+    }
+    if (b.transcription && b.consentement !== true) throw erreur(400, 'Transcription : l’accord des participants est obligatoire.')
+    if (b.synthetiser && s.transcription && IA.iaDisponible()) s.synthese = await IA.synthetiserSeance(s.transcription, `${f.intitule}, ${b.date} ${s.debut}-${s.fin}`)
+    const res2 = db.enregistrer('seance', s)
+    db.tracer('seance.distance', { formation: f.id, date: b.date, participants: s.participants.length }, 'dirigeant')
+    return json(res, res2, 201)
+  }
+
+  // Questionnaires
+  if ((r = m(/^\/api\/pilotage\/formations\/([A-Za-z0-9_-]{3,40})\/questionnaires$/)) && methode === 'POST') {
+    const f = db.lire('formation', r[1])
+    if (!f) throw erreur(404, 'Formation introuvable.')
+    const b = await lireJson(req)
+    if (!QS.TITRES[b.type]) throw erreur(400, 'Type de questionnaire inconnu.')
+    if (b.type === 'quiz' && !(b.questions?.length)) throw erreur(400, 'Le quiz demande des questions (séquençage ou saisie).')
+    const qst = QS.creerQuestionnaire(f, b.type, b.questions)
+    const lien = `${URL_PUBLIQUE()}/p/?q=${S.signer('q', qst.id, b.type === 'froid' ? 90 : 30)}`
+    return json(res, { ...qst, lien, qr: await QRCode.toString(lien, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#1B3A6B', light: '#FFFFFF' } }) }, 201)
+  }
+  if ((r = m(/^\/api\/pilotage\/questionnaires\/(qst_[A-Za-z0-9_-]+)\/(analyse|rapport|besoins)$/)) && methode === 'GET') {
+    const qst = db.lire('questionnaire', r[1])
+    if (!qst) throw erreur(404, 'Questionnaire introuvable.')
+    const f = db.lire('formation', qst.formation)
+    if (r[2] === 'analyse') return json(res, QS.analyser(qst.id))
+    if (r[2] === 'besoins') return json(res, QS.besoinsVersObjectifs(qst.id, f))
+    const page = DOC.rapport(QS.analyser(qst.id), f)
+    if (url.searchParams.get('format') === 'pdf') {
+      const pdf = await DOC.versPdf(page)
+      if (pdf) return envoyer(res, 200, pdf, 'application/pdf', { 'Content-Disposition': `attachment; filename="rapport-${qst.type}.pdf"` })
+    }
+    return envoyer(res, 200, page, 'text/html; charset=utf-8', { 'Content-Security-Policy': CSP_DOCUMENT, 'X-Frame-Options': 'SAMEORIGIN' })
+  }
+  if ((r = m(/^\/api\/pilotage\/questionnaires\/(qst_[A-Za-z0-9_-]+)\/envoyer$/)) && methode === 'POST') {
+    // Prépare un envoi par apprenant (évaluation à froid, positionnement) : chacun reste à valider.
+    const qst = db.lire('questionnaire', r[1])
+    const f = qst && db.lire('formation', qst.formation)
+    if (!f) throw erreur(404, 'Questionnaire introuvable.')
+    const lien = `${URL_PUBLIQUE()}/p/?q=${S.signer('q', qst.id, qst.type === 'froid' ? 90 : 30)}`
+    const envois = (f.apprenants || []).map((id) => db.lire('personne', id)).filter(Boolean).map((pe) =>
+      ENV.preparer({
+        type: 'questionnaire-' + qst.type,
+        objet: `${QS.TITRES[qst.type]} — ${f.intitule}`,
+        corps: `${ENV.formuleAppel({ nom: pe.nom.split(' ')[0] })}\n\n${qst.type === 'froid' ? 'Il y a un mois, vous suiviez la formation « ' + f.intitule + ' ». Comment cela se passe-t-il depuis ? Vos réponses (5 minutes) nous aident à améliorer nos formations.' : 'Afin de préparer au mieux la formation « ' + f.intitule + ' » et de l’adapter à vos besoins, merci de répondre à ce court questionnaire.'}\n\nRépondre : ${lien}\n\nMerci et à bientôt,\n${f.marqueBlanche ? 'L’équipe pédagogique' : 'Aurélien LUMEKA — YEBA FORMATIONS'}`,
+        destinataire: { email: pe.email, nom: pe.nom },
+        lien: { module: 'questionnaires', id: qst.id },
+      }),
+    )
+    return json(res, { prepares: envois.length, incomplets: envois.filter((e) => e.manque.length).length })
+  }
+  if (route === '/qr' && methode === 'GET') {
+    const t = S.texte(url.searchParams.get('t'), 600)
+    if (!t.startsWith(URL_PUBLIQUE() + '/p/')) throw erreur(400, 'QR code limité aux liens de cette application.')
+    return envoyer(res, 200, await QRCode.toString(t, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#1B3A6B', light: '#FFFFFF' } }), 'image/svg+xml', { 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'" })
+  }
+
+  // Salles en direct
+  if (route === '/salles' && methode === 'POST') {
+    const b = await lireJson(req)
+    const s = D.creerSalle(S.texte(b.questionnaire, 40), b.mode === 'libre' ? 'libre' : 'pilote')
+    const lien = `${URL_PUBLIQUE()}/p/?salle=${s.code}`
+    return json(res, { ...s, lien, qr: await QRCode.toString(lien, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#1B3A6B', light: '#FFFFFF' } }) }, 201)
+  }
+  if ((r = m(/^\/api\/pilotage\/salles\/([A-Z0-9]{6})\/flux$/)) && methode === 'GET') {
+    if (!D.ecouter(r[1], null, res, true)) throw erreur(404, 'Salle introuvable.')
+    return
+  }
+  if ((r = m(/^\/api\/pilotage\/salles\/([A-Z0-9]{6})\/commande$/)) && methode === 'POST') {
+    const b = await lireJson(req)
+    return json(res, D.commander(r[1], String(b.action || '')))
+  }
+
+  // Factures
+  if (route === '/factures' && methode === 'GET') return json(res, db.lister('facture').reverse())
+  if ((r = m(/^\/api\/pilotage\/formations\/([A-Za-z0-9_-]{3,40})\/facture$/)) && methode === 'POST') return json(res, F.creerBrouillon(r[1]), 201)
+  if ((r = m(/^\/api\/pilotage\/factures\/(fac_[A-Za-z0-9_-]+)(?:\/(emettre|paiement|document|envoyer|statut-contrat))?$/))) {
+    const [, id, action] = r
+    if (!action && methode === 'PATCH') {
+      const b = await lireJson(req)
+      return json(res, db.modifier('facture', id, (x) => {
+        if (x.statut !== 'brouillon') throw erreur(409, 'Facture émise : non modifiable (faire un avoir).')
+        if (b.lignes) x.lignes = b.lignes.slice(0, 30).map((l) => ({ designation: S.texte(l.designation, 300), quantite: S.nombre(l.quantite, 0, 1e5), unite: S.texte(l.unite, 30), prixUnitaire: S.nombre(l.prixUnitaire, 0, 1e6) }))
+        if (b.client) x.client = { ...x.client, ...Object.fromEntries(Object.entries(b.client).map(([k, v]) => [k, S.texte(v, 200)])) }
+        Object.assign(x, F.totaux(x.lignes))
+      }))
+    }
+    if (action === 'emettre' && methode === 'POST') return json(res, F.emettre(id, await lireJson(req)))
+    if (action === 'paiement' && methode === 'POST') {
+      const b = await lireJson(req)
+      return json(res, F.enregistrerPaiement(id, { montant: S.nombre(b.montant, 0, 1e7), date: S.DATE.test(b.date) ? b.date : undefined, source: b.source === 'banque' ? 'banque (confirmé)' : 'manuel' }))
+    }
+    if (action === 'document' && methode === 'GET') {
+      const fa = db.lire('facture', id)
+      if (!fa) throw erreur(404, 'Facture introuvable.')
+      const page = DOC.facture({ ...fa, vendeur: fa.vendeur || { ...F.VENDEUR_DEFAUT, ...db.reglage('vendeur', {}) }, mentions: fa.mentions || F.mentions(db.reglage('delaiPaiementJours', 30)) })
+      if (url.searchParams.get('format') === 'pdf') {
+        const pdf = await DOC.versPdf(page)
+        if (pdf) return envoyer(res, 200, pdf, 'application/pdf', { 'Content-Disposition': `attachment; filename="${fa.numero || 'facture-brouillon'}.pdf"` })
+      }
+      return envoyer(res, 200, page, 'text/html; charset=utf-8', { 'Content-Security-Policy': CSP_DOCUMENT, 'X-Frame-Options': 'SAMEORIGIN' })
+    }
+    if (action === 'envoyer' && methode === 'POST') {
+      const fa = db.lire('facture', id)
+      if (!fa || fa.statut === 'brouillon') throw erreur(409, 'Émettez d’abord la facture.')
+      const b = await lireJson(req)
+      const dest = { email: b.email || fa.client?.email || '', nom: b.nom || fa.client?.contact || '' }
+      return json(res, ENV.preparer({ type: 'facture', objet: `Facture ${fa.numero} — ${fa.lignes[0]?.designation?.split(' — ')[0] || ''}`, corps: `${ENV.formuleAppel(dest)}\n\nVeuillez trouver ci-joint la facture ${fa.numero} d’un montant de ${fa.ttc.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}, à régler avant le ${new Date(fa.echeance + 'T12:00:00Z').toLocaleDateString('fr-FR', { timeZone: 'UTC' })}.\n\nMerci pour votre confiance.\n\nBien cordialement,\nAurélien LUMEKA\nYEBA FORMATIONS`, destinataire: dest, pieces: [{ nom: fa.numero + '.pdf', ref: { facture: id } }], lien: { module: 'factures', id } }), 201)
+    }
+  }
+  if (route === '/banque/rapprochement' && methode === 'GET') return json(res, F.rapprocher(await CO.transactionsRevolut()))
+
+  // Envois (validation du dirigeant)
+  if (route === '/envois' && methode === 'GET') return json(res, db.lister('envoi').reverse().slice(0, 200))
+  if ((r = m(/^\/api\/pilotage\/envois\/(env_[A-Za-z0-9_-]+)(?:\/(valider|refuser))?$/))) {
+    if (!r[2] && methode === 'PATCH') return json(res, ENV.corriger(r[1], await lireJson(req)))
+    if (r[2] === 'refuser' && methode === 'POST') return json(res, ENV.refuser(r[1]))
+    if (r[2] === 'valider' && methode === 'POST') {
+      const e = db.lire('envoi', r[1])
+      const pj = []
+      for (const piece of e?.pieces || []) {
+        const page = piece.ref?.facture ? DOC.facture(db.lire('facture', piece.ref.facture)) : piece.ref?.audit ? DOC.devis(db.lire('audit', piece.ref.audit).devis) : null
+        if (!page) continue
+        const pdf = await DOC.versPdf(page)
+        pj.push(pdf ? { nom: piece.nom, type: 'application/pdf', contenu: pdf } : { nom: piece.nom.replace(/\.pdf$/, '.html'), type: 'text/html', contenu: Buffer.from(page) })
+      }
+      const out = await ENV.valider(r[1], pj)
+      if (out.eml) return envoyer(res, 200, out.eml, 'message/rfc822', { 'Content-Disposition': `attachment; filename="envoi-${r[1]}.eml"` })
+      return json(res, out.envoi)
+    }
+  }
+
+  // Audits terrain → devis
+  if (route === '/audits' && methode === 'GET') return json(res, db.lister('audit').reverse().map(({ segments, ...a }) => ({ ...a, segments: segments.length, minutes: segments.length * 10 })))
+  if (route === '/audits' && methode === 'POST') return json(res, AUD.nouvelAudit(await lireJson(req)), 201)
+  if ((r = m(/^\/api\/pilotage\/audits\/(aud_[A-Za-z0-9_-]+)(?:\/(segments|analyser|devis|valider|retranscrire|document))?$/))) {
+    const [, id, action] = r
+    if (!action && methode === 'GET') return json(res, db.lire('audit', id) || {})
+    if (action === 'segments' && methode === 'POST') {
+      const n = Math.floor(S.nombre(url.searchParams.get('n'), 0, 999))
+      return json(res, await AUD.ajouterSegment(id, n, await lireCorps(req, 30 * 1024 * 1024), String(req.headers['content-type'] || '')))
+    }
+    if (action === 'retranscrire' && methode === 'POST') return json(res, await AUD.retranscrire(id))
+    if (action === 'analyser' && methode === 'POST') return json(res, await AUD.analyser(id, S.texte((await lireJson(req)).notes, 20000)))
+    if (action === 'devis' && methode === 'PATCH') return json(res, AUD.corrigerDevis(id, await lireJson(req)))
+    if (action === 'valider' && methode === 'POST') {
+      const b = await lireJson(req)
+      return json(res, AUD.validerDevis(id, { email: S.EMAIL.test(b.email || '') ? b.email : '', nom: S.texte(b.nom, 120), civilite: S.texte(b.civilite, 20) }))
+    }
+    if (action === 'document' && methode === 'GET') {
+      const a = db.lire('audit', id)
+      if (!a?.devis) throw erreur(404, 'Pas encore de devis.')
+      return envoyer(res, 200, DOC.devis(a.devis), 'text/html; charset=utf-8', { 'Content-Security-Policy': CSP_DOCUMENT, 'X-Frame-Options': 'SAMEORIGIN' })
+    }
+  }
+
+  // Séquençage pédagogique
+  if (route === '/extraire' && methode === 'POST') {
+    const nom = S.texte(url.searchParams.get('nom'), 200)
+    const texte = await AUD.extraireTexte(await lireCorps(req, 25 * 1024 * 1024), nom)
+    return json(res, { texte: texte.slice(0, 200000), caracteres: texte.length })
+  }
+  if (route === '/sequencages' && methode === 'GET') return json(res, db.lister('sequencage').reverse().map(({ source, ...s }) => s))
+  if (route === '/sequencages' && methode === 'POST') {
+    const b = await lireJson(req, 1024 * 1024)
+    const texteRef = S.texte(b.texte, 200000)
+    if (texteRef.length < 300) throw erreur(400, 'Déposez ou collez le référentiel (au moins quelques paragraphes).')
+    if (!S.limite('seq:jour:' + Q.aujourdhui(), 40, 86400000)) throw erreur(429, 'Quota du jour atteint.')
+    const f = b.formation ? db.lire('formation', b.formation) : null
+    const besoins = b.positionnement ? JSON.stringify(QS.besoinsVersObjectifs(b.positionnement, f || {}).objectifs) : ''
+    const resultat = await IA.sequencer({ texteReferentiel: texteRef, intitule: S.texte(b.intitule || f?.intitule, 200), public: S.texte(b.public, 300), heures: b.heures || f?.heures, jours: b.jours || f?.jours?.length, horaires: S.texte(b.horaires, 100), pauses: S.texte(b.pauses, 200), niveau: S.texte(b.niveau, 100), besoins })
+    const s = db.enregistrer('sequencage', { formation: f?.id || null, intitule: S.texte(b.intitule || f?.intitule, 200), source: texteRef.slice(0, 50000), resultat })
+    db.tracer('sequencage.cree', { sequencage: s.id, formation: f?.id }, 'dirigeant')
+    return json(res, s, 201)
+  }
+  if ((r = m(/^\/api\/pilotage\/sequencages\/(seq_[A-Za-z0-9_-]+)(?:\/(document|appliquer))?$/))) {
+    const s = db.lire('sequencage', r[1])
+    if (!s) throw erreur(404, 'Séquençage introuvable.')
+    if (!r[2] && methode === 'GET') return json(res, s)
+    if (r[2] === 'document' && methode === 'GET') return envoyer(res, 200, DOC.dossierPedagogique(s, s.formation ? db.lire('formation', s.formation) : null), 'text/html; charset=utf-8', { 'Content-Security-Policy': CSP_DOCUMENT, 'X-Frame-Options': 'SAMEORIGIN' })
+    if (r[2] === 'appliquer' && methode === 'POST') {
+      // Ton accord : les objectifs passent dans la formation, le quiz et le positionnement sont créés.
+      if (!s.formation) throw erreur(400, 'Associez d’abord ce séquençage à une formation.')
+      const f = db.modifier('formation', s.formation, (x) => {
+        x.objectifs = s.resultat.objectifs.map((o) => o.libelle)
+        x.questionsPositionnement = s.resultat.positionnement
+      })
+      const quiz = s.resultat.quiz.length ? QS.creerQuestionnaire(f, 'quiz', s.resultat.quiz) : null
+      const pos = QS.creerQuestionnaire(f, 'positionnement')
+      db.tracer('sequencage.applique', { sequencage: s.id, formation: f.id }, 'dirigeant')
+      return json(res, { formation: detailFormation(f), quiz: quiz?.id, positionnement: pos.id })
+    }
+  }
+
+  // CRM
+  if (route === '/personnes' && methode === 'GET') return json(res, db.lister('personne', (p) => !p.fusionneeDans).map((p) => ({ ...p, formations: CRM.formationsDe(p.id).map((f) => ({ id: f.id, intitule: f.intitule })) })))
+  if (route === '/doublons' && methode === 'GET') return json(res, CRM.doublonsExistants())
+  if (route === '/fusion' && methode === 'POST') {
+    const b = await lireJson(req)
+    if (b.confirme !== true) throw erreur(400, 'Confirmation requise.')
+    return json(res, CRM.fusionner(b.garder, b.fondre))
+  }
+  if (route === '/catalogue' && methode === 'GET') return json(res, db.lister('catalogue'))
+
+  // Connecteurs
+  if (route === '/synchro/airtable' && methode === 'POST') return json(res, await CO.synchroniserAirtable())
+  if (route === '/synchro/agenda' && methode === 'POST') return json(res, await CO.synchroniserAgenda())
+
+  // Réglages, journal
+  if (route === '/reglages' && methode === 'GET') return json(res, { vendeur: { ...F.VENDEUR_DEFAUT, ...db.reglage('vendeur', {}) }, delaiPaiementJours: db.reglage('delaiPaiementJours', 30), publication: db.reglage('publication', PUBLICATION_DEFAUT) })
+  if (route === '/reglages' && methode === 'PATCH') {
+    const b = await lireJson(req)
+    if (b.vendeur) db.regler('vendeur', Object.fromEntries(['nom', 'adresse', 'email', 'iban', 'siret', 'nda', 'qualiopi'].filter((k) => b.vendeur[k] !== undefined).map((k) => [k, S.texte(b.vendeur[k], 200)])))
+    if (b.delaiPaiementJours !== undefined) db.regler('delaiPaiementJours', S.nombre(b.delaiPaiementJours, 0, 60))
+    if (b.publication) db.regler('publication', { indicateurs: Object.fromEntries(Object.keys(PUBLICATION_DEFAUT.indicateurs).map((k) => [k, !!b.publication.indicateurs?.[k]])), temoignages: !!b.publication.temoignages, masques: [].concat(b.publication.masques || []).map(String).slice(0, 500) })
+    db.tracer('reglages.maj', Object.keys(b), 'dirigeant')
+    return json(res, { ok: true })
+  }
+  if (route === '/journal' && methode === 'GET') return json(res, { lignes: db.lireJournal(300), integrite: db.verifierJournal() })
+
+  throw erreur(404, 'Introuvable.')
+}
+
+/* ---------- Publication sur le site (indicateurs choisis + témoignages consentis) ---------- */
+const PUBLICATION_DEFAUT = { indicateurs: { satisfaction: true, recommandation: true, objectifsAtteints: true, reussite: false, miseEnPratique: false, stagiaires: true }, temoignages: true, masques: [] }
+
+export function publicationSite() {
+  const reglages = db.reglage('publication', PUBLICATION_DEFAUT)
+  const chaud = db.lister('questionnaire', (q) => ['chaud', 'froid', 'quiz'].includes(q.type))
+  const analyses = chaud.map((q) => QS.analyser(q.id)).filter((a) => a.repondants > 0)
+  const moyenne = (k, type) => {
+    const v = analyses.filter((a) => !type || a.questionnaire.type === type).map((a) => [a.indicateurs[k], a.repondants]).filter(([x]) => x != null)
+    const n = v.reduce((s, [, r]) => s + r, 0)
+    return n ? { valeur: Math.round(v.reduce((s, [x, r]) => s + x * r, 0) / n), repondants: n } : null
+  }
+  const ind = {
+    satisfaction: moyenne('satisfaction', 'chaud'),
+    recommandation: moyenne('recommandation'),
+    objectifsAtteints: moyenne('objectifsAtteints', 'chaud'),
+    reussite: moyenne('reussite', 'quiz'),
+    miseEnPratique: moyenne('miseEnPratique', 'froid'),
+    stagiaires: { valeur: db.lister('formation', (f) => !f.marqueBlanche).reduce((s, f) => s + (f.apprenants || []).length, 0) },
+  }
+  const masques = new Set(reglages.masques || [])
+  return {
+    maj: new Date().toISOString(),
+    indicateurs: Object.fromEntries(Object.entries(ind).filter(([k, v]) => reglages.indicateurs?.[k] && v)),
+    // Marque blanche : jamais de témoignage d'une formation réalisée pour un autre centre
+    temoignages: reglages.temoignages
+      ? analyses
+          .flatMap((a) => a.temoignages)
+          .filter((t) => !db.lire('formation', t.formation)?.marqueBlanche)
+          .map((t) => ({ ...t, formation: db.lire('formation', t.formation)?.intitule || '', id: createHash('sha256').update(t.texte + t.auteur).digest('hex').slice(0, 12) }))
+          .filter((t) => !masques.has(t.id))
+          .slice(-40)
+      : [],
+  }
+}
+
+/* ---------- Fichiers statiques de l'application ---------- */
+const TYPES_MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon' }
+export function servirAppli(req, res, url) {
+  if (!['GET', 'HEAD'].includes(req.method)) return false
+  let chemin = decodeURIComponent(url.pathname)
+  if (chemin === '/' || chemin === '/p/' || !extname(chemin)) chemin = '/index.html'
+  const fichier = normalize(join(RACINE_APPLI, chemin))
+  if (!fichier.startsWith(RACINE_APPLI) || !existsSync(fichier) || !statSync(fichier).isFile()) return false
+  const ext = extname(fichier)
+  res.writeHead(200, { ...ENTETES, 'Content-Type': TYPES_MIME[ext] || 'application/octet-stream', 'Content-Security-Policy': CSP_APPLI, 'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=31536000, immutable' })
+  res.end(req.method === 'HEAD' ? undefined : readFileSync(fichier))
+  return true
+}

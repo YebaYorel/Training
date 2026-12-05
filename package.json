@@ -13,6 +13,10 @@
     "espace:apercu": "node site/scripts/modeles-demo.mjs && vite build --config vite.espace.config.js --mode apercu",
     "licence": "node site/scripts/licence.mjs",
     "serveur": "node serveur/serveur.mjs",
+    "pilotage": "node serveur/pilotage/serveur-pilotage.mjs",
+    "pilotage:dev": "vite --config vite.pilotage.config.js",
+    "build:pilotage": "vite build --config vite.pilotage.config.js",
+    "test:pilotage": "node --test serveur/pilotage/test-pilotage.mjs",
     "build:studio": "node site/scripts/modeles-demo.mjs && vite build --config vite.espace.config.js --mode studio",
     "build:tout": "npm run build && npm run build:studio",
     "build:client": "vite build --config vite.espace.config.js --mode client",
@@ -38,6 +42,7 @@
     "jszip": "^3.10.2",
     "lenis": "^1.3.26",
     "lucide-react": "^1.48.0",
+    "qrcode": "1.5.4",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },

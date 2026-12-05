@@ -48,6 +48,9 @@ function Editeur({ i, donnees, modifier }) {
   )
 }
 
+// Seuls les liens https sont rendus cliquables (une sauvegarde forgée pourrait contenir « javascript: »).
+const lienSur = (u) => typeof u === 'string' && /^https:\/\//i.test(u)
+
 export default function Coffre({ db, donnees, modifier, aller }) {
   const [vue, setVue] = useState('indicateurs')
   const [filtre, setFiltre] = useState('tous')
@@ -180,7 +183,7 @@ export default function Coffre({ db, donnees, modifier, aller }) {
                                 {i.fichiers.map((f) => (
                                   <li key={f.nom}>
                                     <Paperclip size={16} aria-hidden="true" />{' '}
-                                    {f.url ? <a href={f.url} target="_blank" rel="noopener noreferrer">{f.nom}</a> : f.nom}
+                                    {lienSur(f.url) ? <a href={f.url} target="_blank" rel="noopener noreferrer">{f.nom}</a> : f.nom}
                                   </li>
                                 ))}
                               </ul>
