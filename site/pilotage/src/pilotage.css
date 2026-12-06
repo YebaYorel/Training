@@ -332,3 +332,33 @@ html[data-contraste='fort'] a { text-decoration: underline; }
 /* Une grille ne s'élargit jamais au-delà de l'écran (tableaux et longs mots défilent à l'intérieur de leur carte) */
 .grille > *, .carte, .document, .colonne { min-width: 0; }
 @media (max-width: 700px) { .g2, .g3, .g4 { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- YEBA Center : alertes, quota, temps réel ---------- */
+.etiquette.bleu { background: #e8eef8; color: var(--bleu); }
+.alerte.bleu { border-color: var(--bleu); background: #e8eef8; }
+.icone-rouge { color: var(--rouge); vertical-align: -3px; }
+.icone-orange { color: var(--orange); vertical-align: -3px; }
+.icone-bleu { color: var(--bleu); vertical-align: -3px; }
+.voyant-rouge strong { color: var(--rouge); }
+.voyant-orange strong { color: var(--orange); }
+.jauge { height: 18px; border-radius: 9px; background: var(--trait); overflow: hidden; }
+.jauge > span { display: block; height: 100%; border-radius: 9px; }
+.jauge-vert { background: var(--vert); }
+.jauge-orange { background: var(--orange); }
+.jauge-rouge { background: var(--rouge); }
+.histogramme { display: flex; align-items: flex-end; gap: 4px; min-height: 84px; margin-top: 12px; overflow-x: auto; }
+.histogramme > div { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 18px; }
+.histogramme span { display: block; width: 14px; background: var(--bleu); border-radius: 3px 3px 0 0; }
+.histogramme small { font-size: 0.75rem; color: var(--gris); }
+.liste-registre li.non-lu { border-left: 4px solid var(--bleu); padding-left: 10px; }
+.voyants-barre { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+.voyants-barre button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border-radius: 22px; border: 2px solid var(--trait); background: #fff; font-size: 1rem; cursor: pointer; }
+.voyants-barre button.rouge { border-color: var(--rouge); color: var(--rouge); }
+.voyants-barre button.orange { border-color: var(--orange); color: var(--orange); }
+.voyants-barre button.bleu { border-color: var(--bleu); color: var(--bleu); }
+.voyants-barre button strong { font-size: 1.2rem; }
+.parcours-colonnes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.parcours-colonnes h3 { margin: 0 0 8px; color: var(--bleu); }
+.parcours-colonnes li { list-style: none; padding: 8px 0; border-bottom: 1px solid var(--trait); }
+.parcours-colonnes ul { padding: 0; margin: 0; }
+.apercu-paraphe { max-height: 90px; max-width: 220px; border: 1px dashed var(--trait); border-radius: 8px; padding: 6px; background: #fff; }

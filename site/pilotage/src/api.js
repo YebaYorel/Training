@@ -126,7 +126,49 @@ export const api = {
   cocherDiagnostic: (cle, ok, note) => appel(`${P}/diagnostic/${cle}`, { methode: 'POST', corps: { ok, note } }),
   tacheDiagnostic: (cle, date) => appel(`${P}/diagnostic/${cle}/tache`, { methode: 'POST', corps: { date } }),
   agents: () => appel(`${P}/agents`),
+  // YEBA Center : alertes, quota, temps réel, journal des accès
+  alertes: () => appel(`${P}/alertes`),
+  alertesVersAirtable: () => appel(`${P}/alertes/airtable`, { methode: 'POST', corps: {} }),
+  evenements: () => appel(`${P}/evenements`),
+  evenementsLus: () => appel(`${P}/evenements/lus`, { methode: 'POST', corps: {} }),
+  push: () => appel(`${P}/push`),
+  abonnerPush: (abonnement) => appel(`${P}/push`, { methode: 'POST', corps: abonnement }),
+  desabonnerPush: (id) => appel(`${P}/push/${id}`, { methode: 'DELETE' }),
+  consultations: (formation) => appel(`${P}/consultations${formation ? '?formation=' + encodeURIComponent(formation) : ''}`),
+  // Signature et tampon, documents à signer
+  aSigner: () => appel(`${P}/a-signer`),
+  rafraichirOfficiels: () => appel(`${P}/a-signer/officiels`, { methode: 'POST', corps: {} }),
+  validerOfficiel: (rec) => appel(`${P}/a-signer/officiels/${rec}/valider`, { methode: 'POST', corps: {} }),
+  deposerParaphe: (sorte, fichier) => appel(`${P}/paraphe/${sorte}`, { methode: 'POST', brut: fichier, type: fichier.type || 'application/octet-stream' }),
+  retirerParaphe: (sorte) => appel(`${P}/paraphe/${sorte}`, { methode: 'DELETE' }),
+  signerPdf: (fichier, titre, page) => appel(`${P}/signer-pdf?titre=${encodeURIComponent(titre)}&page=${page}`, { methode: 'POST', brut: fichier, type: 'application/pdf' }),
+  // Parcours documentaire et formulaires
+  parcours: (id) => appel(`${P}/formations/${id}/parcours`),
+  formulaires: (id) => appel(`${P}/formations/${id}/formulaires`),
+  creerFormulaire: (id, d) => appel(`${P}/formations/${id}/formulaires`, { methode: 'POST', corps: d }),
+  deposerFormulairePdf: (id, fichier, { titre, action, destinataires, echeance }) => appel(`${P}/formations/${id}/formulaires/pdf?titre=${encodeURIComponent(titre)}&action=${action}&destinataires=${destinataires.join(',')}${echeance ? '&echeance=' + echeance : ''}`, { methode: 'POST', brut: fichier, type: 'application/pdf' }),
+  envoyerFormulaire: (fid) => appel(`${P}/formulaires/${fid}/envoyer`, { methode: 'POST', corps: {} }),
+  clore: (fid) => appel(`${P}/formulaires/${fid}/clore`, { methode: 'POST', corps: {} }),
+  // Revue trimestrielle et registre des risques
+  risques: () => appel(`${P}/risques`),
+  importerRisques: (risques) => appel(`${P}/risques`, { methode: 'POST', corps: { risques } }),
+  revues: () => appel(`${P}/revues`),
+  revue: (id) => appel(`${P}/revues/${id}`),
+  genererRevue: (trimestre) => appel(`${P}/revues`, { methode: 'POST', corps: { trimestre } }),
+  completerRevue: (id, d) => appel(`${P}/revues/${id}`, { methode: 'PATCH', corps: d }),
+  validerRevue: (id) => appel(`${P}/revues/${id}/valider`, { methode: 'POST', corps: {} }),
+  // Veille réglementaire
+  veille: (statut = 'a_examiner') => appel(`${P}/veille?statut=${statut}`),
+  collecterVeille: () => appel(`${P}/veille/collecter`, { methode: 'POST', corps: {} }),
+  sourcesVeille: (sources) => appel(`${P}/veille/sources`, { methode: 'PUT', corps: { sources } }),
+  accepterVeille: (id, d) => appel(`${P}/veille/${id}/accepter`, { methode: 'POST', corps: d }),
+  ecarterVeille: (id, motif) => appel(`${P}/veille/${id}/ecarter`, { methode: 'POST', corps: { motif } }),
+  certificat: (d) => appel(`${P}/certificat`, { methode: 'PATCH', corps: d }),
 }
+export const urlRemplissage = (rid) => `${P}/remplissages/${rid}/document`
+export const urlFichier = (fid) => `${P}/fichiers/${fid}`
+export const urlRevue = (id) => `${P}/revues/${id}/document`
+export const urlFeuille = (id, date, paraphe) => `${P}/formations/${id}/feuille-emargement?date=${date}${paraphe ? '&paraphe=1' : ''}`
 
 /** Adresse d'un document de session (servi isolé). gros : grands caractères ; format : texte (pour l'écoute) ou pdf. */
 export const urlDocument = (id, type, { personne, gros, format } = {}) => {

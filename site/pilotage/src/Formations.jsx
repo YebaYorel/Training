@@ -6,6 +6,7 @@ import FormationFiche from './FormationFiche.jsx'
 import Salle from './Salle.jsx'
 import Analyse from './Analyse.jsx'
 import OngletDocuments from './Documents.jsx'
+import OngletParcours from './Parcours.jsx'
 
 const STATUTS = { fait: 'Fait', en_retard: 'En retard', aujourdhui: 'Aujourd’hui', a_venir: 'À venir', a_dater: 'Dates manquantes' }
 
@@ -344,7 +345,7 @@ function LiaisonAirtable({ f, recharger }) {
 }
 
 const ONGLETS = [
-  ['qualiopi', 'Qualiopi'], ['stagiaires', 'Stagiaires'], ['documents', 'Documents'], ['emargement', 'Émargement'], ['questionnaires', 'Questionnaires'], ['distanciel', 'Distanciel'], ['facture', 'Facture'], ['infos', 'Infos'],
+  ['qualiopi', 'Qualiopi'], ['parcours', 'À faire faire'], ['stagiaires', 'Stagiaires'], ['documents', 'Documents'], ['emargement', 'Émargement'], ['questionnaires', 'Questionnaires'], ['distanciel', 'Distanciel'], ['facture', 'Facture'], ['infos', 'Infos'],
 ]
 
 function Detail({ id, onglet: ongletInitial, aller, referentiels }) {
@@ -376,6 +377,7 @@ function Detail({ id, onglet: ongletInitial, aller, referentiels }) {
       </div>
       <div id="panneau-formation" role="tabpanel" aria-labelledby={'tab-' + onglet}>
       {onglet === 'qualiopi' && <OngletQualiopi f={x} recharger={f.recharger} />}
+      {onglet === 'parcours' && <OngletParcours f={x} />}
       {onglet === 'stagiaires' && <OngletStagiaires f={x} recharger={f.recharger} />}
       {onglet === 'documents' && <OngletDocuments f={x} recharger={f.recharger} allerOnglet={setOnglet} aller={aller} />}
       {onglet === 'emargement' && <OngletEmargement f={x} recharger={f.recharger} />}

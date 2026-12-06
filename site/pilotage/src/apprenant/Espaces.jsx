@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CheckCircle2, XCircle, Loader2, FileText, Download, ZoomIn, PenLine, Eraser, CalendarDays, MapPin, Video, Phone, Accessibility, Send, ExternalLink } from 'lucide-react'
+import { CheckCircle2, XCircle, Loader2, FileText, Download, ZoomIn, PenLine, Eraser, CalendarDays, MapPin, Video, Phone, Accessibility, Send, ExternalLink, ClipboardCheck, Hand, ArrowLeft } from 'lucide-react'
 import { BarreAccessibilite, Ecouter } from '../Accessibilite.jsx'
 
 // Écrans publics sans compte : signature d'un document, espace personnel (stagiaire ou client), inscription en ligne.
@@ -146,20 +146,127 @@ export function Signature({ jeton }) {
   )
 }
 
+/* ---------- Émargement électronique (demi-journée en cours) ---------- */
+const DEMI = { matin: 'ce matin', 'apres-midi': 'cet après-midi' }
+function Emargement({ jeton, etat, onMaj }) {
+  const [present, setPresent] = useState(false)
+  const [trace, setTrace] = useState(null)
+  const [msg, setMsg] = useState('')
+  const [envoi, setEnvoi] = useState(false)
+  const ouvert = etat.find((x) => x.ouvert && !x.signe)
+  const fait = etat.filter((x) => x.signe)
+  if (!etat.length) return null
+  return (
+    <section className={'encadre' + (ouvert ? ' urgent' : '')} aria-labelledby="t-emg">
+      <h3 id="t-emg"><Hand aria-hidden /> Émargement du jour</h3>
+      {fait.map((x) => <p key={x.demi}><CheckCircle2 aria-hidden className="ok" /> Présence enregistrée {DEMI[x.demi]}.</p>)}
+      {ouvert ? (
+        <form onSubmit={async (e) => {
+          e.preventDefault()
+          setEnvoi(true)
+          setMsg('')
+          try {
+            const r = await appel(`/p/api/espace/${encodeURIComponent(jeton)}/emarger`, { demi: ouvert.demi, present, trace })
+            onMaj(r.emargement)
+          } catch (x) {
+            setMsg(x.message)
+          } finally {
+            setEnvoi(false)
+          }
+        }}>
+          <label className="case-grande"><input type="checkbox" checked={present} onChange={(e) => setPresent(e.target.checked)} required /> <span>Je certifie être présent(e) {DEMI[ouvert.demi]}.</span></label>
+          <p className="aide">Tracé (facultatif) :</p>
+          <Trace onChange={setTrace} />
+          {msg && <p className="erreur" role="alert">{msg}</p>}
+          <button className="principal plein" disabled={envoi || !present}>{envoi ? <Loader2 className="tourne" aria-hidden /> : <Hand aria-hidden />} J’émarge</button>
+        </form>
+      ) : !fait.length && <p>L’émargement s’ouvre 30 minutes avant le début de chaque demi-journée.</p>}
+    </section>
+  )
+}
+
+/* ---------- Document à lire, signer ou remplir (formulaire en ligne ou PDF) ---------- */
+function DocumentAFaire({ jeton, id, onRetour }) {
+  const [v, setV] = useState(null)
+  const [erreur, setErreur] = useState('')
+  const [valeurs, setValeurs] = useState({})
+  const [f, setF] = useState({ nom: '', lu: false, trace: null })
+  const [msg, setMsg] = useState('')
+  const [envoi, setEnvoi] = useState(false)
+  const url = `/p/api/espace/${encodeURIComponent(jeton)}/formulaire/${id}`
+  useEffect(() => { appel(url).then(setV, (e) => setErreur(e.message)) }, [url])
+  if (erreur) return <Echec texte={erreur} />
+  if (!v) return <Attente />
+  const retour = <button type="button" className="secondaire" onClick={onRetour}><ArrowLeft aria-hidden /> Retour à mon espace</button>
+  if (v.fait) return <div className="ecran centre"><CheckCircle2 size={72} className="ok" aria-hidden /><h1>C’est fait. Merci !</h1><p>Enregistré le {new Date(v.faitLe).toLocaleString('fr-FR', { timeZone: 'Indian/Reunion' })} (heure de La Réunion).</p>{retour}</div>
+  const pdf = `/p/doc/e/${encodeURIComponent(jeton)}/fo/${id}`
+  const champ = (c) => {
+    const val = valeurs[c.nom]
+    const maj = (x) => setValeurs({ ...valeurs, [c.nom]: x })
+    const ident = 'fo-' + c.nom.replace(/[^A-Za-z0-9_-]/g, '_')
+    if (c.type === 'case') return <label key={c.nom} className="case-grande"><input type="checkbox" checked={!!val} onChange={(e) => maj(e.target.checked)} required={c.requis} /> <span>{c.libelle}{c.requis ? ' *' : ''}</span></label>
+    if (c.type === 'choix') return <fieldset key={c.nom} className="choix"><legend>{c.libelle}{c.requis ? ' *' : ''}</legend>{c.options.map((o) => <label key={o} className="case-grande"><input type="radio" name={ident} checked={val === o} onChange={() => maj(o)} required={c.requis} /> <span>{o}</span></label>)}</fieldset>
+    return <div key={c.nom}><label htmlFor={ident}>{c.libelle}{c.requis ? ' *' : ''}</label>{c.type === 'zone' ? <textarea id={ident} rows={4} maxLength={2000} value={val || ''} onChange={(e) => maj(e.target.value)} required={c.requis} /> : <input id={ident} type="text" maxLength={300} value={val || ''} onChange={(e) => maj(e.target.value)} required={c.requis} />}</div>
+  }
+  return (
+    <form className="ecran large" onSubmit={async (e) => {
+      e.preventDefault()
+      setEnvoi(true)
+      setMsg('')
+      try {
+        setV(await appel(url, { valeurs, nom: f.nom, lu: f.lu, trace: f.trace }))
+      } catch (x) {
+        setMsg(x.message)
+      } finally {
+        setEnvoi(false)
+      }
+    }}>
+      {retour}
+      <p className="surtitre">{v.actionLibelle}{v.echeance ? ` — avant le ${dateLongue(v.echeance)}` : ''}</p>
+      <h1><ClipboardCheck aria-hidden /> {v.titre}</h1>
+      {v.pdf && <><div className="actions-doc"><a className="secondaire" href={pdf} target="_blank" rel="noopener" aria-label={`Ouvrir le PDF : ${v.titre} (nouvel onglet)`}><FileText aria-hidden /> Ouvrir le PDF (zoom possible)</a></div><iframe className="apercu-doc" src={pdf} title={`Document : ${v.titre}`} /></>}
+      {v.champs.map(champ)}
+      {v.action !== 'remplir' && <label className="case-grande"><input type="checkbox" checked={f.lu} onChange={(e) => setF({ ...f, lu: e.target.checked })} required /> <span>J’ai lu (ou écouté) le document.</span></label>}
+      {v.action === 'signer' && (
+        <fieldset className="signer"><legend>Signature</legend>
+          <label htmlFor="fo-nom">Recopiez votre prénom et votre nom : <strong>{v.nomAttendu}</strong></label>
+          <input id="fo-nom" type="text" autoComplete="name" required minLength={3} maxLength={120} value={f.nom} onChange={(e) => setF({ ...f, nom: e.target.value })} />
+          <p className="aide">Tracé (facultatif) :</p>
+          <Trace onChange={(t) => setF((x) => ({ ...x, trace: t }))} />
+        </fieldset>
+      )}
+      {msg && <p className="erreur" role="alert">{msg}</p>}
+      <button className="principal plein" disabled={envoi}>{envoi ? <Loader2 className="tourne" aria-hidden /> : <Send aria-hidden />} {v.action === 'signer' ? 'Je signe' : v.action === 'lire' ? 'Je confirme ma lecture' : 'J’envoie'}</button>
+      <p className="aide">Sont conservés : vos réponses, la date, une empreinte non réversible de votre connexion. Aucune information médicale n’est demandée. Aucun cookie.</p>
+    </form>
+  )
+}
+
 /* ---------- Espace personnel (stagiaire ou client) ---------- */
-export function Espace({ jeton }) {
+export function Espace({ jeton, fo }) {
   const [e, setE] = useState(null)
   const [erreur, setErreur] = useState('')
-  useEffect(() => { appel(`/p/api/espace/${encodeURIComponent(jeton)}`).then(setE, (x) => setErreur(x.message)) }, [jeton])
+  const [ouvert, setOuvert] = useState(/^frm_[A-Za-z0-9_-]+$/.test(fo || '') ? fo : null)
+  const charger = () => appel(`/p/api/espace/${encodeURIComponent(jeton)}`).then(setE, (x) => setErreur(x.message))
+  useEffect(() => { charger() }, [jeton])
   useEffect(() => { document.title = 'Mon espace formation' }, [])
   if (erreur) return <Echec texte={erreur} conseil="Demandez un nouveau lien à l’organisme de formation." />
   if (!e) return <Attente />
+  if (ouvert) return <DocumentAFaire jeton={jeton} id={ouvert} onRetour={() => { setOuvert(null); charger() }} />
   const f = e.formation
+  const aFaire = (e.aFaire || []).filter((x) => !x.fait)
   return (
     <div className="ecran large">
       <p className="surtitre">{e.organisme || 'Votre formation'}</p>
       <h1>Bonjour{e.bonjour ? ` ${e.bonjour}` : ''}</h1>
       <h2>{f.intitule}</h2>
+      <Emargement jeton={jeton} etat={e.emargement || []} onMaj={(emargement) => setE({ ...e, emargement })} />
+      {aFaire.length > 0 && (
+        <section className="encadre urgent" aria-labelledby="t-afaire">
+          <h3 id="t-afaire"><ClipboardCheck aria-hidden /> À faire ({aFaire.length})</h3>
+          {aFaire.map((x) => <button key={x.id} type="button" className="principal plein" onClick={() => setOuvert(x.id)}>{x.actionLibelle} : {x.titre}{x.echeance ? ` — avant le ${dateLongue(x.echeance)}` : ''}</button>)}
+        </section>
+      )}
       {e.signatures.length > 0 && (
         <section className="encadre urgent" aria-labelledby="t-sig">
           <h3 id="t-sig"><PenLine aria-hidden /> À signer</h3>

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { BookOpenCheck, CalendarCheck2, FileSignature, Mic, Receipt, ScrollText, Send, Settings, ShieldCheck, Users, LogOut, KeyRound, Loader2, Menu, X, ClipboardCheck, Landmark, Inbox, Stethoscope, Bot } from 'lucide-react'
+import { BookOpenCheck, CalendarCheck2, FileSignature, Mic, Receipt, ScrollText, Send, Settings, ShieldCheck, Users, LogOut, KeyRound, Loader2, Menu, X, ClipboardCheck, Landmark, Inbox, Stethoscope, Bot, Siren, Stamp } from 'lucide-react'
 import logo from '../../public/media/logo-yeba.png'
 import { api, quandDeconnecte } from './api.js'
-import { Chargement, Erreur, useCharger } from './ui.jsx'
+import { Chargement, Erreur, useCharger, useNotifier } from './ui.jsx'
 import Tableau from './Tableau.jsx'
 import Formations from './Formations.jsx'
 import Validations from './Validations.jsx'
@@ -17,12 +17,16 @@ import Administratif from './Administratif.jsx'
 import Inscriptions from './Inscriptions.jsx'
 import Diagnostic from './Diagnostic.jsx'
 import Projets from './Projets.jsx'
+import Alertes from './Alertes.jsx'
+import Signer from './Signer.jsx'
 import { BarreAccessibilite } from './Accessibilite.jsx'
 import { MARQUE } from './marque.js'
 
 const MODULES = [
   { cle: 'tableau', titre: 'Aujourd’hui', icone: CalendarCheck2, C: Tableau },
   { cle: 'formations', titre: 'Formations', icone: BookOpenCheck, C: Formations },
+  { cle: 'alertes', titre: 'Alertes', icone: Siren, C: Alertes },
+  { cle: 'signer', titre: 'À signer', icone: Stamp, C: Signer },
   { cle: 'validations', titre: 'À valider', icone: Send, C: Validations },
   { cle: 'inscriptions', titre: 'Inscriptions', icone: Inbox, C: Inscriptions },
   { cle: 'factures', titre: 'Factures', icone: Receipt, C: Factures },
@@ -90,6 +94,8 @@ export default function App() {
   const [module, setModule] = useState(() => (location.hash.slice(1).split('/')[0] || 'tableau'))
   const [cible, setCible] = useState(() => location.hash.slice(1).split('/')[1] || null)
   const [compteur, setCompteur] = useState(0)
+  const [voyants, setVoyants] = useState(null)
+  const notifier = useNotifier()
   const [menuOuvert, setMenuOuvert] = useState(false)
   const deconnecte = useCallback(() => etat.recharger(), [etat.recharger])
   useEffect(() => quandDeconnecte(deconnecte), [deconnecte])
@@ -114,11 +120,28 @@ export default function App() {
   }, [menuOuvert])
   useEffect(() => {
     if (!etat.donnees?.connecte) return
-    const rafraichir = () => api.tableau().then((t) => setCompteur(t.envoisAValider)).catch(() => {})
+    const rafraichir = () => api.tableau().then((t) => { setCompteur(t.envoisAValider); setVoyants(t.voyants ? { ...t.voyants, nonLus: t.evenementsNonLus } : null) }).catch(() => {})
     rafraichir()
     const i = setInterval(rafraichir, 60000)
     return () => clearInterval(i)
   }, [etat.donnees?.connecte, module])
+
+  // Temps réel : chaque signature, émargement, formulaire, « tout le monde a signé » arrive ici à l'instant
+  useEffect(() => {
+    if (!etat.donnees?.connecte || !('EventSource' in window)) return
+    const es = new EventSource('/api/pilotage/evenements/flux', { withCredentials: true })
+    es.addEventListener('evenement', (m) => {
+      try {
+        const e = JSON.parse(m.data)
+        notifier(e.titre, e.niveau === 'alerte')
+        setVoyants((v) => (v ? { ...v, nonLus: e.nonLus } : v))
+        dispatchEvent(new CustomEvent('yeba:evenement', { detail: e }))
+      } catch {
+        /* message illisible : ignoré */
+      }
+    })
+    return () => es.close()
+  }, [etat.donnees?.connecte, notifier])
 
   if (etat.charge && !etat.donnees) return <Chargement />
   if (etat.erreur) return <Erreur texte={`Le serveur de ${MARQUE} ne répond pas : ` + etat.erreur} />
@@ -153,6 +176,8 @@ export default function App() {
           <button key={cle} aria-current={cle === M.cle ? 'page' : undefined} onClick={() => { setMenuOuvert(false); aller(cle) }}>
             <I size={20} aria-hidden /> {titre}
             {cle === 'validations' && compteur > 0 && <span className="pastille" aria-label={`${compteur} en attente`}>{compteur}</span>}
+            {cle === 'alertes' && voyants && voyants.critique + (voyants.nonLus || 0) > 0 && <span className="pastille" aria-label={`${voyants.critique} alerte(s) critique(s), ${voyants.nonLus || 0} événement(s) non lu(s)`}>{voyants.critique + (voyants.nonLus || 0)}</span>}
+            {cle === 'signer' && voyants?.aSigner > 0 && <span className="pastille" aria-label={`${voyants.aSigner} document(s) à signer`}>{voyants.aSigner}</span>}
           </button>
         ))}
         <div className="menu-bas">
@@ -164,7 +189,7 @@ export default function App() {
       <div className="colonne">
         <BarreAccessibilite />
         <main className="contenu" id="contenu" tabIndex={-1}>
-          <M.C cible={cible} aller={aller} services={etat.donnees.services} referentiels={etat.donnees} />
+          <M.C cible={cible} aller={aller} services={etat.donnees.services} referentiels={etat.donnees} voyants={voyants} />
         </main>
       </div>
     </div>

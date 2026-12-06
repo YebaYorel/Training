@@ -115,7 +115,7 @@ de formation ; la signature avancée devient utile si un financeur l'exige.
   Pilotage (artifact claude.ai)  ── lit / écrit ──►  AIRTABLE « YEBA FORMATIONS - Centre de formation (Adaptable) »
   centre de contrôle, tout voir                      ▲ la référence : sessions, apprenants, Qualiopi, documents
                                                      │ écrit (sur clic) : apprenants, inscriptions, présences,
-  Plateforme visible (ce serveur, OVH) ──────────────┘ quiz, résumé anonyme de satisfaction (journal des preuves)
+  YEBA Center (ce serveur, OVH) ─────────────────────┘ quiz, résumé anonyme de satisfaction (journal des preuves)
   stagiaires : émargement, questionnaires, signature, inscription
         ▲
   Site public (OVH) — bouton « Sessions ouvertes et inscription » → /p/?sessions
@@ -132,7 +132,36 @@ de formation ; la signature avancée devient utile si un financeur l'exige.
   et signatures restent sur le serveur (UE), Airtable reçoit le pointage + l'empreinte SHA-256. Airtable est aux
   États-Unis : transfert hors UE (chap. V) à inscrire au registre. **IA Act** : aucun traitement automatisé de
   décision ici (pas de scoring de personnes) ; les résultats de quiz sont des données d'évaluation pédagogique.
-- Nom de la plateforme visible : `site/pilotage/src/marque.js` (une ligne), « Pilotage » étant réservé à l'artifact.
+- Nom de la plateforme visible : **YEBA Center** (`site/pilotage/src/marque.js`), « Pilotage » étant réservé à l'artifact.
+
+## YEBA Center — signer, faire signer, être averti, prouver (décembre 2026)
+
+| Écran | Ce qu'il fait | Preuve / base |
+|---|---|---|
+| **Alertes** | Tout ce qui cloche, classé critique / important / info, avec la base légale et le bouton pour agir ; quota Airtable (barre, projection, historique) ; fil « En direct » ; « Qui a vu quoi ». « Envoyer vers Airtable » recopie les alertes dans ALERTES & TÂCHES (sur clic, sans doublon, **sans nom de personne**). | RNQ 23-32 ; RGPD art. 5.2 |
+| **À signer** | Documents officiels « À valider par le dirigeant » (DOC-14, 25, 31, 32…) lus dans Airtable (1 appel, cache 6 h) → « Je valide » les passe « En vigueur ». Dépôt de **votre signature et de votre tampon** (PNG/JPEG, serveur UE seulement). Signer et tamponner **n'importe quel PDF** (empreintes avant/après au journal). | eIDAS art. 25 (signature simple) |
+| Formation → **À faire faire** | Ce qu'il faut **donner, faire lire, faire signer, faire remplir**, à qui, pour quand, où on en est. Documents pour les stagiaires : modèles (recueil des besoins, fiche de renseignements, accusé de lecture du règlement + RGPD, droit à l'image) ou **votre PDF** — s'il est remplissable (AcroForm), ses champs deviennent un formulaire en ligne et le PDF est rempli puis verrouillé. E-mails toujours via « À valider ». Feuilles d'émargement (avec signature + tampon sur demande). | RNQ 1-12 ; L.6353-1 à 9 ; RGPD art. 9 (santé refusée) |
+| Espace stagiaire | « À faire », **émargement électronique** (créneau calculé sur VOS horaires et pauses ; sans horaires → refus, feuille papier), formulaires, PDF. | RNQ 11 |
+| Qualité → **Revue trimestrielle** | Un clic : registre des risques DOC-25 relu, indicateurs mesurés sur les vraies données, actions proposées ; vous retenez, recotez, commentez, validez → compte rendu figé + actions au plan d'amélioration. | RNQ 32 |
+| Qualité → **Veille automatique** | Lecture quotidienne de sources officielles (liste blanche) ; **propositions** à accepter (fiche de veille) ou écarter (motif). Rien n'est modifié seul. | RNQ 23 (légale), 24, 25, 26 |
+
+**Temps réel** : chaque signature, émargement, formulaire, réponse à un questionnaire arrive à l'écran (flux SSE) et,
+si activé, sur le téléphone (Web Push **sans contenu** : Google/Apple/Mozilla ne reçoivent qu'un réveil, le téléphone
+lit le détail sur ce serveur). Un second événement annonce « tout le monde a signé / répondu / émargé ».
+
+**Journal « qui a vu quoi »** : ouverture d'espace, de document, de formulaire, de lien de signature ; IP en empreinte ;
+chaque journée close est scellée (empreinte au journal chaîné) ; purge à 12 mois.
+
+Variables `.env` ajoutées :
+
+| Variable | Rôle |
+|---|---|
+| `PILOTAGE_VAPID_PUBLIC`, `PILOTAGE_VAPID_PRIVE`, `PILOTAGE_VAPID_CONTACT` | Notifications téléphone (générées par `npm run pilotage -- init`) |
+| `PILOTAGE_VEILLE_AUTO=0` | Désactive la veille quotidienne (le sceau quotidien des consultations reste actif) |
+| `PISTE_CLIENT_ID`, `PISTE_CLIENT_SECRET` | Légifrance (API officielle via piste.gouv.fr) — facultatif, non testé sans identifiants |
+| `AIRTABLE_QUOTA_MOIS` | Réserve d'appels Airtable (900 par défaut sur 1 000 du plan gratuit) : **premier réglage à revoir** si plan payant |
+
+Registre des risques : importer une fois `livrables-prives/qualiopi/doc25-risques.json` (Qualité → Revue → Importer).
 
 ## Sécurité (ce qui a été attaqué et comment c'est fermé)
 

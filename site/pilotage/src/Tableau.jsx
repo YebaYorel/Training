@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Check, CalendarClock, Pencil, Trash2, Plus, ArrowRight, AlertTriangle, Euro, Smile, Gauge, GraduationCap, Send, CalendarDays, RefreshCw } from 'lucide-react'
+import { Check, CalendarClock, Pencil, Trash2, Plus, ArrowRight, AlertTriangle, Euro, Smile, Gauge, GraduationCap, Send, CalendarDays, RefreshCw, AlertOctagon, Stamp, BellRing } from 'lucide-react'
 import { api, dateFr, euros, plusJours } from './api.js'
 import { Chargement, Erreur, useAction, useCharger, Modale, Champ } from './ui.jsx'
 
@@ -221,6 +221,14 @@ export default function Tableau({ aller, services }) {
           {services?.airtableEcriture && <button className="bouton secondaire" onClick={() => setEnvoiAirtable(true)}><Send /> Envoyer vers Airtable</button>}
         </div>
       </div>
+      {d.voyants && (d.voyants.critique + d.voyants.important + d.voyants.aSigner + (d.evenementsNonLus || 0) > 0) && (
+        <div className="voyants-barre" role="group" aria-label="Voyants">
+          {d.voyants.critique > 0 && <button className="rouge" onClick={() => aller('alertes')}><AlertOctagon aria-hidden /> <strong>{d.voyants.critique}</strong> alerte(s) critique(s)</button>}
+          {d.voyants.important > 0 && <button className="orange" onClick={() => aller('alertes')}><AlertTriangle aria-hidden /> <strong>{d.voyants.important}</strong> point(s) important(s)</button>}
+          {d.voyants.aSigner > 0 && <button className="bleu" onClick={() => aller('signer')}><Stamp aria-hidden /> <strong>{d.voyants.aSigner}</strong> document(s) à signer</button>}
+          {d.evenementsNonLus > 0 && <button className="bleu" onClick={() => aller('alertes')}><BellRing aria-hidden /> <strong>{d.evenementsNonLus}</strong> nouveauté(s)</button>}
+        </div>
+      )}
 
       {envoiAirtable && <EnvoiAirtable onFermer={() => setEnvoiAirtable(false)} />}
       <div className="grille g4" style={{ marginBottom: 22 }}>

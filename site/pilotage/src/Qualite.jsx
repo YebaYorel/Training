@@ -1,3 +1,4 @@
+import { RevueTrimestrielle, VeilleAuto } from './RevueVeille.jsx'
 import { useState } from 'react'
 import { ShieldCheck, Plus, Pencil, Trash2, FileText, Lightbulb, ArrowRightCircle, AlertTriangle } from 'lucide-react'
 import { api, dateFr, ouvrirDocument, urlRegistre } from './api.js'
@@ -184,6 +185,8 @@ export default function Qualite() {
           </ul>
         </section>
       )}
+      <RevueTrimestrielle />
+      <VeilleAuto onMaj={q.recharger} />
       <div className="onglets" role="tablist" aria-label="Registres">
         {ONGLETS.map((k) => <button key={k} role="tab" aria-selected={onglet === k} onClick={() => setOnglet(k)}>{natures[k].titre}</button>)}
       </div>

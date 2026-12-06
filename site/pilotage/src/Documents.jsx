@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FileText, Eye, ZoomIn, Download, Mail, PenLine, Link2, XCircle, AlertTriangle, CheckCircle2, ClipboardCheck, Settings, Pencil } from 'lucide-react'
+import { FileText, Eye, ZoomIn, Download, Mail, PenLine, Link2, XCircle, AlertTriangle, CheckCircle2, ClipboardCheck, Settings, Pencil, Stamp } from 'lucide-react'
 import { api, dateFr, ouvrirDocument, texteDe, urlDocument, urlSignature } from './api.js'
 import { Champ, Loi, Modale, useAction, useNotifier } from './ui.jsx'
 import { Ecouter } from './Accessibilite.jsx'
@@ -44,6 +44,7 @@ function Actions({ f, d, personne, manques, onSigner }) {
       <Ecouter charger={() => texteDe(urlDocument(f.id, d.type, { ...o, format: 'texte' }))} libelle="Écouter" />
       <a className="bouton secondaire petit" href={urlDocument(f.id, d.type, { ...o, format: 'pdf' })} aria-label={`Télécharger en PDF : ${nom}`}><Download size={16} aria-hidden /> PDF</a>
       <button className="bouton petit" disabled={occupe || manques.length > 0} title={manques.length ? 'Document incomplet' : undefined} onClick={() => agir(() => api.envoyerDocument(f.id, d.type, personne?.id), 'Envoi préparé : il attend ton accord dans « À valider ».')}><Mail size={16} aria-hidden /> Préparer l’envoi</button>
+      <button className="bouton secondaire petit" disabled={manques.length > 0} title={manques.length ? 'Document incomplet' : 'Votre signature et votre tampon, apposés sur ce document'} onClick={() => ouvrirDocument(urlDocument(f.id, d.type, o) + (o.personne ? '&' : '?') + 'paraphe=1')} aria-label={`Signer et tamponner : ${nom}`}><Stamp size={16} aria-hidden /> Signer et tamponner</button>
       {d.signable && <button className="bouton or petit" disabled={manques.length > 0} onClick={() => onSigner(d, personne)}><PenLine size={16} aria-hidden /> Faire signer</button>}
     </div>
   )
@@ -99,7 +100,7 @@ export default function OngletDocuments({ f, recharger, allerOnglet, aller }) {
     setSigner({ d, personne, nom: personne ? personne.nom : f.client?.contact || '', email: personne ? personne.email || '' : f.client?.email || '' })
   const demander = async (e) => {
     e.preventDefault()
-    const r = await agir(() => api.demanderSignature(f.id, { document: signer.d.type, personne: signer.personne?.id, signataire: { nom: signer.nom, email: signer.email } }), 'Document figé et signé par l’organisme. L’e-mail de signature attend ton accord dans « À valider ».')
+    const r = await agir(() => api.demanderSignature(f.id, { document: signer.d.type, personne: signer.personne?.id, signataire: { nom: signer.nom, email: signer.email }, paraphe: !!signer.paraphe }), 'Document figé et signé par l’organisme. L’e-mail de signature attend ton accord dans « À valider ».')
     if (r) { setSigner(null); recharger() }
   }
   const blanche = f.marqueBlanche || f.type === 'sous-traitance' || f.financement === 'donneur-ordre'
@@ -190,6 +191,7 @@ export default function OngletDocuments({ f, recharger, allerOnglet, aller }) {
             {signer.d.type === 'contrat' && <div className="alerte orange">Contrat avec un particulier : 10 jours de rétractation après signature, aucun paiement avant leur expiration, puis 30 % maximum (art. L.6353-5 et L.6353-6).</div>}
             <Champ label="Nom du signataire *" id="sig-nom" aide="Il devra le recopier à l’identique pour signer."><input id="sig-nom" type="text" required minLength={3} value={signer.nom} onChange={(e) => setSigner({ ...signer, nom: e.target.value })} /></Champ>
             <Champ label="E-mail du signataire *" id="sig-mail"><input id="sig-mail" type="email" required value={signer.email} onChange={(e) => setSigner({ ...signer, email: e.target.value })} /></Champ>
+            <label className="case" style={{ marginBottom: 12 }}><input type="checkbox" checked={!!signer.paraphe} onChange={(e) => setSigner({ ...signer, paraphe: e.target.checked })} /> <span>Apposer <strong>ma signature et mon tampon</strong> pour l’organisme (déposés dans « À signer »)</span></label>
             <button className="bouton or" disabled={occupe}><PenLine aria-hidden /> Signer et préparer l’envoi</button>
           </form>
         </Modale>

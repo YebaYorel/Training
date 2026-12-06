@@ -275,7 +275,7 @@ export default function Apprenant() {
   useEffect(() => { document.title = 'Questionnaire' }, [])
   const porte = params.get('f') || params.get('g')
   const ecran = params.get('s') ? <Signature jeton={params.get('s')} />
-    : params.get('e') ? <Espace jeton={params.get('e')} />
+    : params.get('e') ? <Espace jeton={params.get('e')} fo={params.get('fo')} />
     : params.has('sessions') ? <Sessions />
     : porte ? <Porte jeton={porte} />
     : params.get('q') ? <ParLien jeton={params.get('q')} />
