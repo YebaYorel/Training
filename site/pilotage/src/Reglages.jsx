@@ -105,7 +105,7 @@ export default function Reglages({ services }) {
             <li key={k} style={{ marginBottom: 6 }}><span className={'etiquette ' + (services?.[k] ? 'vert' : 'orange')}>{services?.[k] ? 'branché' : 'non branché'}</span> {l}</li>
           ))}
         </ul>
-        <p style={{ color: 'var(--gris)' }}>Google Agenda et Airtable sont hébergés hors UE : aucune donnée de stagiaire n’y est envoyée par le Pilotage (lecture seule). <Loi>RGPD chap. V</Loi></p>
+        <p style={{ color: 'var(--gris)' }}>Google Agenda et Airtable sont hébergés hors UE. Agenda : lecture seule. Airtable : seuls le nom, l’e-mail, le téléphone, les présences et les résultats de quiz sont envoyés, sur ton clic (« Envoyer vers Airtable ») ; photos et signatures restent sur le serveur (UE). <Loi>RGPD chap. V</Loi></p>
       </section>
       <button className="bouton" disabled={occupe} onClick={enregistrer}>Enregistrer</button>
     </>

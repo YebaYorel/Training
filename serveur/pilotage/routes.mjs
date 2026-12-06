@@ -24,6 +24,7 @@ import * as SIG from './signature.mjs'
 import * as QUA from './qualite.mjs'
 import * as ADM from './administratif.mjs'
 import * as DIA from './diagnostic.mjs'
+import * as AT from './airtable.mjs'
 
 const E = process.env
 const RACINE_APPLI = resolve(E.PILOTAGE_APPLI || 'dist-pilotage')
@@ -180,6 +181,7 @@ function nettoyerFormation(b, existante = {}) {
   for (const k of ['contenu', 'moyens', 'prerequis']) if (b[k] !== undefined) f[k] = S.texte(b[k], 4000)
   if (b.tauxDistanciel !== undefined) f.tauxDistanciel = b.tauxDistanciel === null || b.tauxDistanciel === '' ? null : S.nombre(b.tauxDistanciel, 0, 100)
   if (b.effectif !== undefined) f.effectif = S.nombre(b.effectif, 0, 500)
+  if (b.airtableSession !== undefined) f.airtableSession = AT.REC.test(b.airtableSession || '') ? b.airtableSession : null // lien SESSIONS Airtable
   if (b.inscription !== undefined) f.inscription = { ouverte: !!b.inscription?.ouverte, places: S.nombre(b.inscription?.places, 0, 500) }
   if (b.lienVisio && !/^https:\/\/meet\.google\.com\/[a-z-]+$/.test(f.lienVisio)) f.lienVisio = ''
   for (const k of ['debut', 'fin']) if (b[k] !== undefined) f[k] = S.DATE.test(b[k]) ? b[k] : null
@@ -208,7 +210,7 @@ function detailFormation(f) {
     controle: Q.controler(f),
     questionnaires: db.lister('questionnaire', (x) => x.formation === f.id).map((x) => ({ id: x.id, type: x.type, titre: x.titre, reponses: db.lister('reponse', (r) => r.questionnaire === x.id).length, lien: `${URL_PUBLIQUE()}/p/?q=${S.signer('q', x.id, x.type === 'froid' ? 90 : 30)}` })),
     porte: { lien: lienPorteFormation(f), id: f.porte || null, cible: f.porte ? db.lire('questionnaire', f.porte)?.titre || null : null, salle: D.salleOuverte(f.id)?.code || null },
-    emargements: db.lister('fichier', (x) => x.formation === f.id && x.categorie === 'emargement').map(({ id, date, demi, empreinte, cree }) => ({ id, date, demi, empreinte, cree })),
+    emargements: db.lister('fichier', (x) => x.formation === f.id && x.categorie === 'emargement').map(({ id, date, demi, empreinte, cree, presents }) => ({ id, date, demi, empreinte, cree, presents: presents || null })),
     seances: db.lister('seance', (x) => x.formation === f.id),
     factures: db.lister('facture', (x) => x.formation === f.id).map(({ id, numero, statut, ht, echeance, reste }) => ({ id, numero, statut, ht, echeance, reste })),
     documents: documentsFormation(f),
@@ -436,7 +438,7 @@ export async function routerPilotage(req, res, url, ip) {
   const route = p.slice('/api/pilotage'.length)
   if (route === '/connexion' && methode === 'POST') return connexion(req, res, ip)
   if (route === '/etat' && methode === 'GET') {
-    return json(res, { connecte: S.sessionValide(req), deuxFacteurs: !!E.PILOTAGE_TOTP_SECRET, services: { ia: IA.iaDisponible(), fournisseurIa: IA.fournisseur(), transcription: IA.transcriptionDisponible(), brevo: !!(E.BREVO_API_KEY && E.EXPEDITEUR_EMAIL), agenda: !!E.AGENDA_ICS_URL, revolut: !!E.REVOLUT_API_KEY, airtable: !!E.AIRTABLE_TOKEN }, types: Q.TYPES, financements: Q.FINANCEMENTS, modalites: Q.MODALITES })
+    return json(res, { connecte: S.sessionValide(req), deuxFacteurs: !!E.PILOTAGE_TOTP_SECRET, services: { ia: IA.iaDisponible(), fournisseurIa: IA.fournisseur(), transcription: IA.transcriptionDisponible(), brevo: !!(E.BREVO_API_KEY && E.EXPEDITEUR_EMAIL), agenda: !!E.AGENDA_ICS_URL, revolut: !!E.REVOLUT_API_KEY, airtable: !!E.AIRTABLE_TOKEN, airtableEcriture: !!E.AIRTABLE_TOKEN_ECRITURE }, types: Q.TYPES, financements: Q.FINANCEMENTS, modalites: Q.MODALITES })
   }
   exigerDirigeant(req)
   if (route === '/deconnexion' && methode === 'POST') {
@@ -516,7 +518,9 @@ export async function routerPilotage(req, res, url, ip) {
     const type = typeImage(octets)
     if (!type) throw erreur(415, 'Formats acceptés : photo JPEG, PNG, WebP ou PDF.')
     if (type === 'image/jpeg') octets = sansExif(octets)
-    const fic = stockerFichier(octets, type, { formation: f.id, categorie: 'emargement', date, demi })
+    // Pointage facultatif (?presents=id1,id2) : qui est présent sur cette demi-journée, transmis ensuite à Airtable.
+    const presents = url.searchParams.has('presents') ? url.searchParams.get('presents').split(',').filter((id) => (f.apprenants || []).includes(id)) : undefined
+    const fic = stockerFichier(octets, type, { formation: f.id, categorie: 'emargement', date, demi, ...(presents ? { presents } : {}) })
     const toutes = (f.jours || []).every((j) => db.lister('fichier', (x) => x.formation === f.id && x.categorie === 'emargement' && x.date === j.date).length > 0)
     if (toutes && f.jours?.length) db.modifier('formation', f.id, (x) => ((x.pieces ||= {}).emargement = { fait: true, date: Q.aujourdhui(), note: 'Toutes les journées ont leur émargement' }))
     return json(res, { ...fic, completes: toutes }, 201)
@@ -794,6 +798,10 @@ export async function routerPilotage(req, res, url, ip) {
 
   // Connecteurs
   if (route === '/synchro/airtable' && methode === 'POST') return json(res, await CO.synchroniserAirtable())
+  // Écriture vers Airtable : aperçu (aucun appel réseau), puis envoi sur clic du dirigeant, et liste des sessions à relier.
+  if (route === '/synchro/airtable/apercu' && methode === 'GET') return json(res, { ...AT.apercu(), derniere: db.reglage('derniereSynchroEcriture') })
+  if (route === '/synchro/airtable/envoyer' && methode === 'POST') return json(res, await AT.executer())
+  if (route === '/synchro/airtable/sessions' && methode === 'GET') return json(res, await AT.sessionsAirtable())
   if (route === '/synchro/agenda' && methode === 'POST') return json(res, await CO.synchroniserAgenda())
 
   // Documents de session

@@ -94,10 +94,14 @@ function OngletStagiaires({ f, recharger }) {
 /* ---------- Émargement : photo, scan ou capture d'écran ---------- */
 function OngletEmargement({ f, recharger }) {
   const [agir, occupe] = useAction()
+  // Pointage : cochés par défaut ; décocher les absents AVANT de photographier la feuille (transmis ensuite à Airtable).
+  const [absents, setAbsents] = useState([])
+  const personnes = f.personnes || []
   const envoyer = async (date, demi, fichier) => {
     if (!fichier) return
     if (fichier.size > 8 * 1024 * 1024) return alert('Fichier trop lourd (8 Mo maximum).')
-    ;(await agir(() => api.emarger(f.id, date, demi, fichier), 'Émargement enregistré, empreinte ajoutée au journal de preuves.')) && recharger()
+    const presents = personnes.length ? personnes.map((p) => p.id).filter((id) => !absents.includes(id)) : null
+    ;(await agir(() => api.emarger(f.id, date, demi, fichier, presents), 'Émargement enregistré, empreinte ajoutée au journal de preuves.')) && recharger()
   }
   const jours = (f.jours || []).filter((j) => !j.absente)
   if (!jours.length) return <p className="vide">Ajoute les journées dans l’onglet Infos.</p>
@@ -105,6 +109,19 @@ function OngletEmargement({ f, recharger }) {
     <section className="carte">
       <div className="carte-titre"><h2><Camera aria-hidden /> Émargement par demi-journée</h2><Loi>RGPD : position GPS retirée des photos</Loi></div>
       <p style={{ color: 'var(--gris)' }}>Sur téléphone, le bouton ouvre l’appareil photo. Une capture d’écran ou un PDF signé conviennent aussi. Chaque fichier reçoit une empreinte numérique horodatée (preuve opposable).</p>
+      {personnes.length > 0 && (
+        <fieldset style={{ border: '1px solid var(--trait)', borderRadius: 12, padding: '10px 16px', marginBottom: 16 }}>
+          <legend><strong>Qui est présent ?</strong> (décochez les absents avant la photo)</legend>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 22px' }}>
+            {personnes.map((p) => (
+              <label key={p.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '1.1rem', minHeight: 44 }}>
+                <input type="checkbox" style={{ width: 24, height: 24 }} checked={!absents.includes(p.id)} onChange={(e) => setAbsents(e.target.checked ? absents.filter((x) => x !== p.id) : [...absents, p.id])} /> {p.nom}
+              </label>
+            ))}
+          </div>
+          <small style={{ color: 'var(--gris)' }}>Le pointage part dans Airtable (PRÉSENCES & ÉMARGEMENTS) quand tu cliques sur « Envoyer vers Airtable » ; la photo et les signatures restent sur le serveur (UE).</small>
+        </fieldset>
+      )}
       <div className="defilement" tabIndex={0} role="region" aria-label="Tableau (faire défiler horizontalement si besoin)"><table>
         <thead><tr><th>Jour</th><th>Matin</th><th>Après-midi</th></tr></thead>
         <tbody>{jours.map((j) => (
@@ -114,7 +131,7 @@ function OngletEmargement({ f, recharger }) {
               const fichiers = f.emargements.filter((e) => e.date === j.date && (e.demi === demi || e.demi === 'journee'))
               return (
                 <td key={demi}>
-                  {fichiers.map((e) => <a key={e.id} href={`/api/pilotage/fichiers/${e.id}`} target="_blank" rel="noopener noreferrer" className="etiquette vert" style={{ marginRight: 6 }}><CheckCircle2 size={14} /> preuve</a>)}
+                  {fichiers.map((e) => <a key={e.id} href={`/api/pilotage/fichiers/${e.id}`} target="_blank" rel="noopener noreferrer" className="etiquette vert" style={{ marginRight: 6 }}><CheckCircle2 size={14} /> preuve{e.presents ? ` · ${e.presents.length} présent(s)` : ''}</a>)}
                   <label className="bouton secondaire petit" style={{ display: 'inline-flex' }}>
                     <Camera size={16} /> {fichiers.length ? 'Ajouter' : 'Photographier'}
                     <input className="visuellement-cache" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" disabled={occupe} onChange={(e) => envoyer(j.date, demi, e.target.files[0])} />
@@ -306,6 +323,26 @@ function OngletFacture({ f, aller, recharger }) {
   )
 }
 
+/* ---------- Liaison avec la session Airtable (table SESSIONS) ---------- */
+function LiaisonAirtable({ f, recharger }) {
+  const [agir, occupe] = useAction()
+  const [sessions, setSessions] = useState(null)
+  return (
+    <div style={{ marginTop: 20, padding: 16, border: '2px solid var(--trait)', borderRadius: 12 }}>
+      <h3 style={{ marginTop: 0 }}><Link2 aria-hidden /> Session Airtable reliée</h3>
+      <p style={{ margin: '4px 0 10px' }}>{f.airtableSession ? <>Reliée à <code>{f.airtableSession}</code> : stagiaires, présences et résultats remontent dans ton Airtable.</> : 'Non reliée : rien de cette formation ne part vers Airtable.'}</p>
+      {sessions ? (
+        <Champ label="Choisir la session Airtable" id="session-airtable">
+          <select id="session-airtable" defaultValue={f.airtableSession || ''} disabled={occupe} onChange={async (e) => (await agir(() => api.majFormation(f.id, { airtableSession: e.target.value || null }), 'Liaison enregistrée.')) && recharger()}>
+            <option value="">— aucune —</option>
+            {sessions.map((s) => <option key={s.id} value={s.id}>{[s.debut && dateFr(s.debut), s.lieu, s.horaires, s.statut].filter(Boolean).join(' · ') || s.id}</option>)}
+          </select>
+        </Champ>
+      ) : <button className="bouton secondaire" disabled={occupe} onClick={async () => { const r = await agir(() => api.airtableSessions()); if (r) setSessions(r) }}><Link2 /> Lister les sessions Airtable (1 appel)</button>}
+    </div>
+  )
+}
+
 const ONGLETS = [
   ['qualiopi', 'Qualiopi'], ['stagiaires', 'Stagiaires'], ['documents', 'Documents'], ['emargement', 'Émargement'], ['questionnaires', 'Questionnaires'], ['distanciel', 'Distanciel'], ['facture', 'Facture'], ['infos', 'Infos'],
 ]
@@ -348,6 +385,7 @@ function Detail({ id, onglet: ongletInitial, aller, referentiels }) {
       {onglet === 'infos' && (
         <section className="carte">
           <FormationFiche initiale={x} referentiels={referentiels} occupe={occupe} onEnregistrer={async (m) => (await agir(() => api.majFormation(x.id, m), 'Formation enregistrée.')) && f.recharger()} />
+          {!x.marqueBlanche && <LiaisonAirtable f={x} recharger={f.recharger} />}
           <hr style={{ margin: '24px 0', border: 0, borderTop: '1px solid var(--trait)' }} />
           <button className="bouton danger" disabled={occupe} onClick={async () => confirm('Annuler cette formation ? Elle disparaîtra du tableau de bord (les preuves sont conservées).') && (await agir(() => api.majFormation(x.id, { statut: 'annulee' }), 'Formation annulée.')) && aller('formations')}><Trash2 /> Annuler la formation</button>
         </section>

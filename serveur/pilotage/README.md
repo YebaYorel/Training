@@ -109,6 +109,31 @@ et un PDF à la place du HTML. Yousign (société française, hébergement UE) e
 américain, donc transfert hors UE (RGPD, chapitre V). La signature simple suffit pour une convention
 de formation ; la signature avancée devient utile si un financeur l'exige.
 
+## Trois briques reliées par Airtable (décision du 2026-12-06)
+
+```
+  Pilotage (artifact claude.ai)  ── lit / écrit ──►  AIRTABLE « YEBA FORMATIONS - Centre de formation (Adaptable) »
+  centre de contrôle, tout voir                      ▲ la référence : sessions, apprenants, Qualiopi, documents
+                                                     │ écrit (sur clic) : apprenants, inscriptions, présences,
+  Plateforme visible (ce serveur, OVH) ──────────────┘ quiz, résumé anonyme de satisfaction (journal des preuves)
+  stagiaires : émargement, questionnaires, signature, inscription
+        ▲
+  Site public (OVH) — bouton « Sessions ouvertes et inscription » → /p/?sessions
+```
+
+- **Relier une formation** : onglet *Infos* → « Lister les sessions Airtable » → choisir la session (table SESSIONS).
+  Les formations en marque blanche ne sont **jamais** envoyées (stagiaires du centre donneur d'ordre).
+- **Pointage** : onglet *Émargement* → décocher les absents, puis photographier la feuille.
+- **Envoi** : tableau de bord → « Envoyer vers Airtable » → aperçu (aucun appel), puis « Oui, envoyer ».
+  Lots de 10, rien n'est renvoyé s'il n'a pas changé ; compteur commun lecture + écriture (`AIRTABLE_QUOTA_MOIS`).
+- **Liste blanche** (`airtable.mjs`) : 5 tables, champs nommés, `typecast: false` (aucune option créée), aucune
+  suppression. APPRENANTS et INSCRIPTIONS : création seulement, vos modifications dans Airtable ne sont jamais écrasées.
+- **RGPD** : nom, e-mail, téléphone ; jamais le besoin d'aménagement (donnée de santé possible) ; photos d'émargement
+  et signatures restent sur le serveur (UE), Airtable reçoit le pointage + l'empreinte SHA-256. Airtable est aux
+  États-Unis : transfert hors UE (chap. V) à inscrire au registre. **IA Act** : aucun traitement automatisé de
+  décision ici (pas de scoring de personnes) ; les résultats de quiz sont des données d'évaluation pédagogique.
+- Nom de la plateforme visible : `site/pilotage/src/marque.js` (une ligne), « Pilotage » étant réservé à l'artifact.
+
 ## Sécurité (ce qui a été attaqué et comment c'est fermé)
 
 | Menace | Protection | Vérifié par |

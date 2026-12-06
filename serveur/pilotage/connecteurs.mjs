@@ -2,6 +2,7 @@
 // Économie d'appels : Airtable gratuit = 1 000 appels d'API par mois. Une synchronisation complète coûte ~5 appels :
 // une par jour (≈ 150 / mois) laisse de la marge. Les identifiants de champs (fld…) résistent aux renommages.
 import { enregistrer, lire, lister, reglage, regler, supprimer, tracer } from './entrepot.mjs'
+import { compterAppelAirtable } from './airtable.mjs'
 
 const E = process.env
 
@@ -13,27 +14,22 @@ const C = {
   clients: { nom: 'fldnLXDHDfgyR2NoE', siret: 'fldEBXisxKPXJHqDw', contact: 'fldM0W9EHCXn4D69f', fonction: 'fldStQ8Uu8qfx3M7N', email: 'fld62FxSqHrjy7sA8', tel: 'fldnSnQrr5XVWq0OG', adresse: 'flddxN2CrNDhGM7lM', cp: 'fld4Waif18CiMAiZY', ville: 'fld9ceGYfxRTzdvj1', opco: 'fld1VucvwTNXgk2Uk' },
   missions: { intitule: 'fldByIMzBdhUAdYwf', type: 'fldktsTZjRT5vt3zu', statut: 'fldBbEdtx0JjOipIM', client: 'fldEHb93Z9TDqBas7', debut: 'fldyg8M59V44c4Zv9', fin: 'fld2vpapMXxbApdSF', horaires: 'fldXrNQwQAnx0gB5F', heuresJour: 'fldlDrJd9PQfYPAY7', unite: 'fldZVZ6ZQK2h5LMWZ', tarif: 'fldHvmHen7Q7DjclA', syllabus: 'fldWex5OW6x1jCUGa', lieu: 'fldkiUV1FK2qIewtv', marqueBlanche: 'fld8epgWHbhnifKWL', code: 'fldCudJbXWJXXPXBQ' },
 }
-let appelsDuMois = { mois: '', n: 0 }
 
 async function airtableLister(table, champs) {
   if (!E.AIRTABLE_TOKEN) throw Object.assign(new Error('AIRTABLE_TOKEN absent : connecteur Airtable non configuré.'), { code: 503 })
-  const mois = new Date().toISOString().slice(0, 7)
-  if (appelsDuMois.mois !== mois) appelsDuMois = reglage('appelsAirtable', { mois, n: 0 }).mois === mois ? reglage('appelsAirtable') : { mois, n: 0 }
   const lignes = []
   let offset
   do {
-    if (appelsDuMois.n >= Number(E.AIRTABLE_QUOTA_MOIS || 900)) throw Object.assign(new Error('Réserve mensuelle d’appels Airtable atteinte (plan gratuit : 1 000). Synchronisation suspendue jusqu’au mois prochain.'), { code: 429 })
+    compterAppelAirtable() // compteur commun lecture + écriture (plan gratuit : 1 000 appels / mois)
     const p = new URLSearchParams({ returnFieldsByFieldId: 'true', pageSize: '100' })
     Object.values(champs).forEach((id) => p.append('fields[]', id))
     if (offset) p.set('offset', offset)
     const r = await fetch(`${E.AIRTABLE_API || 'https://api.airtable.com'}/v0/${BASE()}/${table}?${p}`, { headers: { Authorization: `Bearer ${E.AIRTABLE_TOKEN}` }, signal: AbortSignal.timeout(20000) })
-    appelsDuMois.n++
     if (!r.ok) throw Object.assign(new Error(`Lecture Airtable impossible (HTTP ${r.status}).`), { code: 502 })
     const j = await r.json()
     for (const rec of j.records) lignes.push({ id: rec.id, ...Object.fromEntries(Object.entries(champs).map(([k, id]) => [k, rec.fields[id]])) })
     offset = j.offset
   } while (offset)
-  regler('appelsAirtable', appelsDuMois)
   return lignes
 }
 
@@ -88,7 +84,7 @@ export async function synchroniserAirtable() {
     enregistrer('formation', existante ? { ...base, ...existante, debut: base.debut, fin: base.fin, tarif: existante.tarif?.montant ? existante.tarif : base.tarif } : { ...base, statut: 'prevue', pieces: {}, apprenants: [], jours: joursOuvres(base.debut, base.fin, m.horaires, m.heuresJour) })
     if (!existante) nouvelles++
   }
-  const bilan = { catalogue: cat.length, clients: cli.length, missions: mis.length, nouvelles, appelsCeMois: appelsDuMois.n, date: new Date().toISOString() }
+  const bilan = { catalogue: cat.length, clients: cli.length, missions: mis.length, nouvelles, appelsCeMois: reglage('appelsAirtable', { n: 0 }).n, date: new Date().toISOString() }
   regler('derniereSynchro', bilan)
   tracer('synchro.airtable', bilan)
   return bilan

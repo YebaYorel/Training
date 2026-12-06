@@ -47,27 +47,17 @@ Règle de publication appliquée par le script, jamais par le site :
 
 `site/src/rnq.json` contient la synthèse publique des 33 indicateurs (le texte du décret fait foi).
 
-## Espace YEBA (privé) — Coffre Qualiopi, Parcours, BPF
+## Espace YEBA interne — abandonné (2026-12-06)
 
-Outil de pilotage **local**, jamais déployé (absent de `npm run build`, bloqué par `.htaccess`).
-
-```bash
-npm run espace          # http://127.0.0.1:5180 — démo fictive, ou vos données si AIRTABLE_TOKEN est dans .env
-npm run espace:apercu   # fichier HTML autonome de démonstration (données fictives uniquement)
-```
-
-- Jeton Airtable : portée **data.records:read** uniquement, sur la seule base YEBA. Il reste dans `.env`,
-  est ajouté par le proxy local côté serveur et n'arrive jamais dans le navigateur.
-- Le proxy n'accepte que : GET, la base appQ2zqc80kkc6MR1, 10 tables listées, requêtes de la page elle-même
-  (même origine, hôte 127.0.0.1/localhost). Tout le reste répond 403/405.
-- Minimisation RGPD : ni email, ni téléphone, ni date de naissance, ni aménagements des apprenants ne sont lus.
-- BPF : **préparation**. Rubriques à contrôler avec la notice cerfa n° 50199 avant télédéclaration
-  sur Mon Activité Formation (avant le 31 mai N+1).
+Décision d'Aurélien : l'« Espace YEBA » faisait doublon. Le **centre de contrôle** est l'artifact **« Pilotage »**
+(claude.ai), relié à Airtable « YEBA FORMATIONS - Centre de formation (Adaptable) ». Le mode interne (proxy local
+lisant Airtable) et `site/espace/src/donnees.js` sont supprimés ; aucun jeton Airtable n'est lu par ce code.
+Le même code reste le **produit YEBA Studio** (ci-dessous). Développement local : `npm run studio:dev`.
 
 ## YEBA Studio (logiciels vendus aux organismes de formation)
 
-- Code : `site/espace/` (même application que l'Espace YEBA interne). Publication : `npm run build:tout` → le site dans `dist/`, le logiciel dans `dist/studio/`.
-- Modes : **démo** (fictive), **espace client** (données chiffrées AES-256 sur le PC, code personnel 8 à 12 chiffres + clé de secours), **interne** (Airtable, seulement sur votre poste avec `npm run espace`).
+- Code : `site/espace/`. Publication : `npm run build:tout` → le site dans `dist/`, le logiciel dans `dist/studio/`.
+- Modes : **démo** (fictive), **espace client** (données chiffrées AES-256 sur le PC, code personnel 8 à 12 chiffres + clé de secours).
 - Licences : signées Ed25519, liées au code poste, vérifiées hors ligne. `npm run licence -- cles` (une seule fois, sur VOTRE poste), puis `npm run licence -- emettre …`.
 - Paiement et IA : `serveur/` (voir serveur/README.md). Sans serveur : commande par e-mail + lien de paiement Mollie.
 - Prix : `site/espace/src/licence.js` (OFFRES) — c'est la seule source ; le site, IFA et le serveur la lisent.

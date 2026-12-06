@@ -152,7 +152,40 @@ function LigneFormation({ f, aller }) {
   )
 }
 
+/* ---------- Envoi vers Airtable : aperçu d'abord, rien ne part sans ton clic ---------- */
+function EnvoiAirtable({ onFermer }) {
+  const a = useCharger(() => api.airtableApercu())
+  const [agir, occupe] = useAction()
+  const [bilan, setBilan] = useState(null)
+  const ops = a.donnees?.operations || []
+  return (
+    <Modale titre="Envoyer vers Airtable" onFermer={onFermer}>
+      {a.charge && !a.donnees ? <Chargement /> : <Erreur texte={a.erreur} />}
+      {a.donnees && !bilan && (
+        <>
+          <p><strong>{ops.length}</strong> élément(s) à écrire dans « YEBA FORMATIONS – Centre de formation (Adaptable) », soit environ <strong>{a.donnees.appelsEstimes}</strong> appel(s) (déjà {a.donnees.appelsCeMois} ce mois-ci sur 1 000).</p>
+          {a.donnees.aRelier.length > 0 && <div className="alerte orange" role="status">À relier d’abord (onglet Infos de la formation) : {a.donnees.aRelier.map((x) => x.intitule).join(' ; ')}.</div>}
+          {ops.length > 0 && <ul style={{ maxHeight: 260, overflow: 'auto', fontSize: '1.05rem' }}>{ops.map((o) => <li key={o.cle}>{o.action === 'creer' ? 'Créer' : 'Mettre à jour'} — {o.resume}</li>)}</ul>}
+          <p style={{ color: 'var(--gris)' }}>RGPD : nom, e-mail et téléphone seulement ; photos et signatures restent sur le serveur (UE). Airtable est hébergé aux États-Unis (transfert encadré, à inscrire au registre).</p>
+          <div className="boutons">
+            <button className="bouton or" disabled={occupe || !ops.length} onClick={async () => { const r = await agir(() => api.airtableEnvoyer()); if (r) setBilan(r) }}><Send /> Oui, envoyer</button>
+            <button className="bouton secondaire" onClick={onFermer}>Annuler</button>
+          </div>
+        </>
+      )}
+      {bilan && (
+        <div role="status">
+          <p><strong>{bilan.crees}</strong> créé(s), <strong>{bilan.modifies}</strong> mis à jour{bilan.reportes ? `, ${bilan.reportes} reporté(s)` : ''}.</p>
+          {bilan.erreurs.map((e) => <div key={e} className="alerte rouge">{e}</div>)}
+          <button className="bouton" onClick={onFermer}>Fermer</button>
+        </div>
+      )}
+    </Modale>
+  )
+}
+
 export default function Tableau({ aller, services }) {
+  const [envoiAirtable, setEnvoiAirtable] = useState(false)
   const t = useCharger(() => api.tableau())
   const [agir, occupe] = useAction()
   // Retour sur l'onglet (après un appel, un e-mail…) : la journée se remet à jour toute seule
@@ -185,9 +218,11 @@ export default function Tableau({ aller, services }) {
           {d.envoisAValider > 0 && <button className="bouton or" onClick={() => aller('validations')}><Send /> Valider les envois</button>}
           {services?.agenda && <button className="bouton secondaire" disabled={occupe} onClick={async () => (await agir(() => api.synchroAgenda(), (r) => `Agenda à jour (${r.evenements ?? 0} événements).`)) && t.recharger()}><RefreshCw /> Agenda</button>}
           {services?.airtable && <button className="bouton secondaire" disabled={occupe} onClick={async () => (await agir(() => api.synchroAirtable(), 'Airtable synchronisé.')) && t.recharger()}><RefreshCw /> Airtable</button>}
+          {services?.airtableEcriture && <button className="bouton secondaire" onClick={() => setEnvoiAirtable(true)}><Send /> Envoyer vers Airtable</button>}
         </div>
       </div>
 
+      {envoiAirtable && <EnvoiAirtable onFermer={() => setEnvoiAirtable(false)} />}
       <div className="grille g4" style={{ marginBottom: 22 }}>
         <Chiffre icone={Euro} titre={`CA facturé ${d.aujourdhui.slice(0, 4)}`} valeur={euros(d.chiffres.caEmis)} detail={`${euros(d.chiffres.encaisse)} encaissés`} />
         <Chiffre icone={AlertTriangle} titre="Reste à encaisser" valeur={euros(d.chiffres.resteDu)} detail={d.chiffres.brouillons ? `${d.chiffres.brouillons} facture(s) en brouillon` : 'aucun brouillon'} />

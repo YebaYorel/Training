@@ -18,6 +18,7 @@ import Inscriptions from './Inscriptions.jsx'
 import Diagnostic from './Diagnostic.jsx'
 import Projets from './Projets.jsx'
 import { BarreAccessibilite } from './Accessibilite.jsx'
+import { MARQUE } from './marque.js'
 
 const MODULES = [
   { cle: 'tableau', titre: 'Aujourd’hui', icone: CalendarCheck2, C: Tableau },
@@ -60,7 +61,7 @@ function Connexion({ deuxFacteurs, onConnecte }) {
       <div className="reseau-points" aria-hidden />
       <form className="carte" onSubmit={envoyer}>
         <img src={logo} alt="YEBA FORMATIONS" />
-        <h1 style={{ textAlign: 'center', fontSize: '1.5rem' }}>Pilotage</h1>
+        <h1 style={{ textAlign: 'center', fontSize: '1.5rem' }}>{MARQUE}</h1>
         <div className="filet-or" style={{ margin: '0 auto 18px' }} />
         <Erreur texte={erreur} />
         <div className="champ">
@@ -120,14 +121,14 @@ export default function App() {
   }, [etat.donnees?.connecte, module])
 
   if (etat.charge && !etat.donnees) return <Chargement />
-  if (etat.erreur) return <Erreur texte={'Le moteur Pilotage ne répond pas : ' + etat.erreur} />
+  if (etat.erreur) return <Erreur texte={`Le serveur de ${MARQUE} ne répond pas : ` + etat.erreur} />
   if (!etat.donnees.connecte) return <Connexion deuxFacteurs={etat.donnees.deuxFacteurs} onConnecte={etat.recharger} />
 
   const aller = (m, c) => {
     location.hash = c ? `${m}/${c}` : m
   }
   const M = MODULES.find((x) => x.cle === module) || MODULES[0]
-  document.title = `${M.titre} — Pilotage`
+  document.title = `${M.titre} — ${MARQUE}`
   return (
     <div className={'coque' + (menuOuvert ? ' menu-ouvert' : '')}>
       <a className="aller-contenu" href="#contenu" onClick={(e) => { e.preventDefault(); document.getElementById('contenu')?.focus() }}>Aller au contenu</a>
@@ -145,7 +146,7 @@ export default function App() {
           <img src={logo} alt="" />
           <div>
             <strong>YEBA FORMATIONS</strong>
-            <span>Pilotage</span>
+            <span>{MARQUE}</span>
           </div>
         </div>
         {MODULES.map(({ cle, titre, icone: I }) => (

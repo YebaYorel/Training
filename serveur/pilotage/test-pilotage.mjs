@@ -375,6 +375,66 @@ test('BPF, facture électronique CII, dossiers OPCO, diagnostic, agents', async 
   assert.ok(ag.length >= 13 && ag.every((a) => a.nom && a.consignes))
 })
 
+test('liaison Airtable : aperçu sans réseau, envoi sur clic, liste blanche, pas de doublon, marque blanche exclue', async () => {
+  const { createServer } = await import('node:http')
+  const recues = []
+  let n = 0
+  const faux = createServer((req, res) => {
+    let c = ''
+    req.on('data', (d) => (c += d))
+    req.on('end', () => {
+      const corps = c ? JSON.parse(c) : null
+      recues.push({ methode: req.method, url: req.url, corps, auth: req.headers.authorization })
+      const records = (corps?.records || []).map((r) => ({ id: r.id || 'rec' + String(++n).padStart(14, 'A'), fields: r.fields }))
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ records }))
+    })
+  })
+  await new Promise((ok) => faux.listen(0, '127.0.0.1', ok))
+  process.env.AIRTABLE_API = `http://127.0.0.1:${faux.address().port}`
+  try {
+    // Sans jeton d'écriture : refus explicite, aucun appel
+    assert.equal((await appel('/api/pilotage/synchro/airtable/envoyer', { methode: 'POST', corps: {} })).statut, 503)
+    process.env.AIRTABLE_TOKEN_ECRITURE = 'pat-test'
+    // Formation non reliée : signalée « à relier », rien d'envoyé
+    let a = (await appel('/api/pilotage/synchro/airtable/apercu')).corps
+    assert.ok(a.aRelier.some((x) => x.formation === fpa.id))
+    assert.equal((await appel(`/api/pilotage/formations/${fpa.id}`, { methode: 'PATCH', corps: { airtableSession: 'pas-un-id' } })).corps.airtableSession ?? null, null, 'identifiant invalide refusé')
+    await appel(`/api/pilotage/formations/${fpa.id}`, { methode: 'PATCH', corps: { airtableSession: 'recSESSIONTEST001' } })
+    const fp = (await appel(`/api/pilotage/formations/${fpa.id}`)).corps
+    const kevin = fp.personnes[0].id
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xda, 0x00, 0x02, 1, 0xff, 0xd9])
+    const auj = aujourdhui()
+    assert.equal((await appel(`/api/pilotage/formations/${fpa.id}/emargements?date=${auj}&demi=apres-midi&presents=${kevin},intrus`, { methode: 'POST', brut: jpeg, type: 'image/jpeg' })).statut, 201)
+    a = (await appel('/api/pilotage/synchro/airtable/apercu')).corps
+    assert.equal(recues.length, 0, 'aperçu = aucun appel réseau')
+    assert.ok(a.operations.some((o) => o.cle.startsWith('apprenant:')) && a.operations.some((o) => o.cle.startsWith('presence:')))
+    assert.ok(!a.operations.some((o) => o.cle.includes(mum.id) && o.cle.startsWith('presence')), 'seule la formation reliée part')
+    const b = (await appel('/api/pilotage/synchro/airtable/envoyer', { methode: 'POST', corps: {} })).corps
+    assert.equal(b.erreurs.length, 0, JSON.stringify(b.erreurs))
+    assert.ok(b.crees >= 3)
+    assert.ok(recues.every((r) => r.auth === 'Bearer pat-test' && r.methode !== 'DELETE'))
+    const tables = new Set(recues.map((r) => r.url.split('/')[3].split('?')[0]))
+    for (const t of tables) assert.ok(['tblm9YJud4dK7gD9d', 'tblUWW5ken5sAUDJk', 'tblUF2NHzUmDECDIW', 'tbllQ4ydL7V62z4kC', 'tblmdeNVCQhf9NW4T'].includes(t), 'table hors liste blanche : ' + t)
+    const pres = recues.find((r) => r.url.includes('tblUF2NHzUmDECDIW')).corps.records[0].fields
+    assert.equal(pres.fldEVaWUzNnriqki0, true, 'après-midi pointé')
+    assert.equal(pres.fldyds0cPXhygrTFr, false)
+    assert.ok(Array.isArray(pres.fld5Xxq9Auw9WYe1E) && pres.fld5Xxq9Auw9WYe1E[0].startsWith('rec'), 'lien vers l’apprenant créé')
+    const app = recues.find((r) => r.url.includes('tblm9YJud4dK7gD9d')).corps.records[0].fields
+    assert.deepEqual(Object.keys(app).sort(), ['fld3gaUVVB5x5Tkoy', 'fldLCCHJqdugoNiON', 'fldd30LNm9EjqnjCT', 'fldyISG2qSqLAI2Mt'].filter((k) => k in app).sort(), 'minimisation : nom, e-mail, téléphone, statut')
+    assert.ok(recues.every((r) => r.corps?.typecast === false), 'aucune option créée dans Airtable')
+    // Deuxième envoi : rien n'a changé → aucun appel
+    const avant = recues.length
+    a = (await appel('/api/pilotage/synchro/airtable/apercu')).corps
+    assert.equal(a.operations.length, 0, JSON.stringify(a.operations.map((o) => o.cle)))
+    await appel('/api/pilotage/synchro/airtable/envoyer', { methode: 'POST', corps: {} })
+    assert.equal(recues.length, avant)
+  } finally {
+    delete process.env.AIRTABLE_TOKEN_ECRITURE
+    delete process.env.AIRTABLE_API
+    faux.close()
+  }
+})
+
 test('déconnexion : la session ne vaut plus rien', async () => {
   await appel('/api/pilotage/deconnexion', { methode: 'POST' })
   assert.equal((await appel('/api/pilotage/tableau')).statut, 401)

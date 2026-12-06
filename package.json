@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "sync": "node site/scripts/airtable-sync.mjs",
     "sync-export": "node site/scripts/airtable-sync.mjs --depuis site/airtable",
-    "espace": "vite --config vite.espace.config.js",
+    "studio:dev": "vite --config vite.espace.config.js",
     "espace:apercu": "node site/scripts/modeles-demo.mjs && vite build --config vite.espace.config.js --mode apercu",
     "licence": "node site/scripts/licence.mjs",
     "serveur": "node serveur/serveur.mjs",
