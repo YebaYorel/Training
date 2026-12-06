@@ -25,6 +25,14 @@ import * as QUA from './qualite.mjs'
 import * as ADM from './administratif.mjs'
 import * as DIA from './diagnostic.mjs'
 import * as AT from './airtable.mjs'
+import * as EV from './evenements.mjs'
+import * as PA from './paraphe.mjs'
+import * as FO from './formulaires.mjs'
+import * as PR from './presence.mjs'
+import * as PC from './parcours.mjs'
+import * as AL from './alertes.mjs'
+import * as RV from './revue.mjs'
+import * as VE from './veille.mjs'
 
 const E = process.env
 const RACINE_APPLI = resolve(E.PILOTAGE_APPLI || 'dist-pilotage')
@@ -94,13 +102,13 @@ export function sansExif(b) {
   return Buffer.concat(morceaux)
 }
 
-function stockerFichier(octets, type, meta) {
+function stockerFichier(octets, type, meta, acteur = 'dirigeant') {
   const id = db.nouvelId('fic_')
   mkdirSync(FICHIERS(), { recursive: true, mode: 0o700 })
   writeFileSync(join(FICHIERS(), id), octets, { mode: 0o600 })
   const empreinte = createHash('sha256').update(octets).digest('hex')
   db.enregistrer('fichier', { id, type, taille: octets.length, empreinte, ...meta })
-  db.tracer('fichier.depose', { fichier: id, empreinte, ...meta }, 'dirigeant')
+  db.tracer('fichier.depose', { fichier: id, empreinte, ...meta }, acteur)
   return { id, empreinte }
 }
 
@@ -166,6 +174,8 @@ function tableau() {
       conformiteMoyenne: enrichies.length ? Math.round(enrichies.reduce((s, f) => s + f.score, 0) / enrichies.length) : 100,
     },
     envoisAValider: ENV.aValider().length,
+    voyants: AL.voyants(auj),
+    evenementsNonLus: EV.nonLus(),
     synchro: db.reglage('derniereSynchro'),
   }
 }
@@ -347,6 +357,7 @@ export async function routerPilotage(req, res, url, ip) {
       const qst = id && db.lire('questionnaire', id)
       if (!qst || !qst.ouvert) throw erreur(404, 'Ce questionnaire n’est plus disponible.')
       const f = db.lire('formation', qst.formation)
+      if (methode === 'GET') EV.vu('questionnaire', { formation: qst.formation, detail: qst.titre }, ip)
       if (methode === 'GET') return json(res, { titre: qst.titre, type: qst.type, marque: !f?.marqueBlanche, formation: f?.intitule, questions: qst.questions.map(({ bonne, explication, ...x }) => x) })
       if (methode === 'POST') {
         if (!S.limite('rep:' + ip + ':' + id, 5, 3600000)) throw erreur(429, 'Vous avez déjà répondu plusieurs fois.')
@@ -356,6 +367,7 @@ export async function routerPilotage(req, res, url, ip) {
         QS.enregistrerReponse(qst, S.texte(b.participant, 60) || 'Anonyme', v.reponses)
         const cle = Q.piecePourQuestionnaire[qst.type]
         if (cle) db.modifier('formation', qst.formation, (x) => ((x.pieces ||= {})[cle] = { ...(x.pieces[cle] || {}), recu: (x.pieces[cle]?.recu || 0) + 1 }))
+        db.tracer('questionnaire.reponse', { questionnaire: qst.id, formation: qst.formation, titre: qst.titre, recus: db.lister('reponse', (x) => x.questionnaire === qst.id).length, attendus: ['entreprise', 'financeur'].includes(qst.type) ? 0 : (f?.apprenants || []).length }, 'apprenant')
         return json(res, { ok: true, merci: 'Merci ! Vos réponses sont enregistrées.' })
       }
     }
@@ -379,6 +391,7 @@ export async function routerPilotage(req, res, url, ip) {
       const id = S.verifierJeton(decodeURIComponent(r[1]), 's')
       const sig = id && db.lire('signature', id)
       if (!sig || sig.statut === 'remplacee' || sig.statut === 'annulee') throw erreur(404, 'Ce lien de signature n’est plus valable.')
+      if (methode === 'GET') EV.vu(p.startsWith('/p/doc/') ? 'document-a-signer' : 'signature', { formation: sig.formation, personne: sig.personne, qui: sig.personne ? 'apprenant' : 'client', detail: sig.titre }, ip)
       if (p.startsWith('/p/doc/') && methode === 'GET') return servirDocument(res, url, SIG.documentSigne(sig), nomFichier(sig.titre))
       if (methode === 'GET') return json(res, SIG.vuePublique(sig))
       if (methode === 'POST') {
@@ -391,6 +404,7 @@ export async function routerPilotage(req, res, url, ip) {
     // Espace stagiaire / client : dates, lieu, documents, signatures en attente
     if ((r = m(/^\/p\/api\/espace\/([^/]+)$/)) && methode === 'GET') {
       const { f, p: pers } = accesDepuis(decodeURIComponent(r[1]))
+      EV.vu('espace', { formation: f.id, personne: pers?.id || null, qui: pers ? 'apprenant' : 'client' }, ip)
       const o = SD.organisme()
       const blanche = SD.sousTraitance(f) || !!f.marqueBlanche
       const sigs = db.lister('signature', (x) => x.formation === f.id && x.statut === 'a_signer' && x.expire > Date.now() && (pers ? x.personne === pers.id : !x.personne)).map((x) => ({ titre: x.titre, lien: `/p/?s=${S.signer('s', x.id, Math.max(1, Math.ceil((x.expire - Date.now()) / 86400000)))}` }))
@@ -402,11 +416,46 @@ export async function routerPilotage(req, res, url, ip) {
         contact: blanche ? null : { nom: o.representant || '', email: o.email || '', telephone: o.telephone || '', referentHandicap: o.referentHandicap || '', referentContact: o.referentContact || '' },
         documents: documentsEspace(f, pers).map((d) => ({ ...d, lien: `/p/doc/e/${encodeURIComponent(r[1])}/${d.type}` })),
         signatures: sigs,
+        aFaire: pers ? db.lister('formulaire', (x) => x.formation === f.id && x.statut === 'ouvert' && x.destinataires.includes(pers.id)).map((x) => ({ id: x.id, titre: x.titre, action: x.action, actionLibelle: FO.ACTIONS[x.action], echeance: x.echeance, fait: !!FO.reponseDe(x.id, pers.id) })) : [],
+        emargement: pers ? PR.etatDuJour(f, pers.id) : [],
       })
+    }
+    // Émargement électronique du stagiaire (demi-journée en cours, plage horaire saisie par le dirigeant)
+    if ((r = m(/^\/p\/api\/espace\/([^/]+)\/emarger$/)) && methode === 'POST') {
+      const { f, p: pers } = accesDepuis(decodeURIComponent(r[1]))
+      if (!pers) throw erreur(403, 'Lien personnel du stagiaire requis.')
+      if (!S.limite('emg:' + pers.id, 10, 3600000)) throw erreur(429, 'Trop de tentatives.')
+      const b = await lireJson(req, 220 * 1024)
+      const e = PR.emarger(f, pers, b, { ip })
+      return json(res, { ok: true, signes: e.signes, attendus: e.attendus, emargement: PR.etatDuJour(db.lire('formation', f.id), pers.id) }, 201)
+    }
+    // Documents à lire, signer, remplir (formulaire en ligne ou PDF remplissable)
+    if ((r = m(/^\/p\/api\/espace\/([^/]+)\/formulaire\/(frm_[A-Za-z0-9_-]+)$/))) {
+      const { f, p: pers } = accesDepuis(decodeURIComponent(r[1]))
+      const frm = db.lire('formulaire', r[2])
+      if (!pers || !frm || frm.formation !== f.id || !frm.destinataires.includes(pers.id)) throw erreur(404, 'Document indisponible.')
+      if (methode === 'GET') {
+        EV.vu('formulaire', { formation: f.id, personne: pers.id, detail: frm.titre }, ip)
+        return json(res, FO.vuePublique(frm, pers))
+      }
+      if (methode === 'POST') {
+        if (!S.limite('frm:' + pers.id, 20, 3600000)) throw erreur(429, 'Trop de tentatives.')
+        const b = await lireJson(req, 300 * 1024)
+        await FO.repondre(frm, pers, b, { ip, navigateur: req.headers['user-agent'] || '', lirePdf: (id) => readFileSync(join(FICHIERS(), db.lire('fichier', id).id)), stocker: (o) => stockerFichier(o, 'application/pdf', { formation: f.id, categorie: 'formulaire', formulaire: frm.id, personne: pers.id }, 'apprenant').id })
+        return json(res, { ok: true, ...FO.vuePublique(db.lire('formulaire', frm.id), pers) }, 201)
+      }
+    }
+    if ((r = m(/^\/p\/doc\/e\/([^/]+)\/fo\/(frm_[A-Za-z0-9_-]+)$/)) && methode === 'GET') {
+      const { f, p: pers } = accesDepuis(decodeURIComponent(r[1]))
+      const frm = db.lire('formulaire', r[2])
+      if (!pers || !frm?.pdf || frm.formation !== f.id || !frm.destinataires.includes(pers.id)) throw erreur(404, 'Document indisponible.')
+      EV.vu('document', { formation: f.id, personne: pers.id, detail: frm.titre }, ip)
+      return envoyer(res, 200, readFileSync(join(FICHIERS(), frm.pdf.fichier)), 'application/pdf', { 'Content-Security-Policy': "default-src 'none'; sandbox", 'Content-Disposition': `inline; filename="${nomFichier(frm.titre)}.pdf"` })
     }
     if ((r = m(/^\/p\/doc\/e\/([^/]+)\/([a-z]{4,20})$/)) && methode === 'GET') {
       const { f, p: pers } = accesDepuis(decodeURIComponent(r[1]))
       if (!documentsEspace(f, pers).some((d) => d.type === r[2])) throw erreur(404, 'Document indisponible.')
+      EV.vu('document', { formation: f.id, personne: pers?.id || null, qui: pers ? 'apprenant' : 'client', detail: SD.DOCUMENTS[r[2]].titre }, ip)
       if (r[2] === 'convention' || r[2] === 'contrat') {
         const sig = db.lister('signature', (x) => x.formation === f.id && x.document === r[2] && x.statut === 'signee' && (pers ? x.personne === pers.id : !x.personne)).pop()
         if (sig) return servirDocument(res, url, SIG.documentSigne(sig), nomFichier(sig.titre))
@@ -521,8 +570,8 @@ export async function routerPilotage(req, res, url, ip) {
     // Pointage facultatif (?presents=id1,id2) : qui est présent sur cette demi-journée, transmis ensuite à Airtable.
     const presents = url.searchParams.has('presents') ? url.searchParams.get('presents').split(',').filter((id) => (f.apprenants || []).includes(id)) : undefined
     const fic = stockerFichier(octets, type, { formation: f.id, categorie: 'emargement', date, demi, ...(presents ? { presents } : {}) })
-    const toutes = (f.jours || []).every((j) => db.lister('fichier', (x) => x.formation === f.id && x.categorie === 'emargement' && x.date === j.date).length > 0)
-    if (toutes && f.jours?.length) db.modifier('formation', f.id, (x) => ((x.pieces ||= {}).emargement = { fait: true, date: Q.aujourdhui(), note: 'Toutes les journées ont leur émargement' }))
+    const toutes = PR.toutCouvert(db.lire('formation', f.id))
+    if (toutes) db.modifier('formation', f.id, (x) => ((x.pieces ||= {}).emargement = { fait: true, date: Q.aujourdhui(), note: 'Toutes les journées ont leur émargement' }))
     return json(res, { ...fic, completes: toutes }, 201)
   }
   if ((r = m(/^\/api\/pilotage\/fichiers\/(fic_[A-Za-z0-9_-]+)$/)) && methode === 'GET') {
@@ -812,7 +861,14 @@ export async function routerPilotage(req, res, url, ip) {
     if (!SD.DOCUMENTS[type]) throw erreur(404, 'Document inconnu.')
     if (!r[3] && methode === 'GET') {
       const pers = SD.personneDe(f, url.searchParams.get('personne'))
-      return servirDocument(res, url, SD.produire(type, avecDossier(f), pers, { gros: url.searchParams.get('gros') === '1' }), nomFichier(`${SD.DOCUMENTS[type].titre}-${f.intitule}${pers ? '-' + pers.nom : ''}`))
+      let contenu = SD.produire(type, avecDossier(f), pers, { gros: url.searchParams.get('gros') === '1' })
+      // Signature + tampon du dirigeant : seulement s'il le demande (?paraphe=1), document complet seulement
+      if (url.searchParams.get('paraphe') === '1') {
+        const manquent = SD.manques(type, avecDossier(f), pers)
+        if (manquent.length) throw erreur(409, 'Document incomplet, signature refusée : ' + manquent.join(' ; '))
+        contenu = PA.apposerHtml(contenu, { titre: `${SD.DOCUMENTS[type].titre} — ${f.intitule}${pers ? ' — ' + pers.id : ''}` })
+      }
+      return servirDocument(res, url, contenu, nomFichier(`${SD.DOCUMENTS[type].titre}-${f.intitule}${pers ? '-' + pers.nom : ''}`))
     }
     if (r[3] && methode === 'POST') {
       const b = await lireJson(req)
@@ -857,7 +913,7 @@ export async function routerPilotage(req, res, url, ip) {
     const b = await lireJson(req)
     const pers = b.personne ? SD.personneDe(f, b.personne) : null
     const signataire = { nom: S.texte(b.signataire?.nom || (pers ? pers.nom : f.client?.contact), 120), email: S.texte(b.signataire?.email || (pers ? pers.email : f.client?.email), 200) }
-    const sig = SIG.demander(avecDossier(f), { document: S.texte(b.document, 20), personne: pers, signataire })
+    const sig = SIG.demander(avecDossier(f), { document: S.texte(b.document, 20), personne: pers, signataire, paraphe: b.paraphe === true })
     const lien = `${URL_PUBLIQUE()}/p/?s=${S.signer('s', sig.id, SIG.DUREE_LIEN)}`
     const blanche = SD.sousTraitance(f) || !!f.marqueBlanche
     const envoi = ENV.preparer({ type: 'signature', objet: `À signer : ${sig.titre}`, corps: `${ENV.formuleAppel(signataire)}\n\nVoici ${sig.document === 'contrat' ? 'votre contrat' : 'la convention'} de formation « ${f.intitule} », à lire et signer en ligne (2 minutes, depuis un téléphone ou un ordinateur) :\n${lien}\n\nLe lien est personnel et valable ${SIG.DUREE_LIEN} jours. Le document peut être lu en grands caractères ou écouté.${sig.document === 'contrat' ? '\n\nVous disposerez de 10 jours après la signature pour vous rétracter (art. L.6353-5 du code du travail).' : ''}\n\nBien cordialement,\n${blanche ? '' : SD.organisme().representant || ''}`, destinataire: signataire, lien: { module: 'formations', id: f.id } })
@@ -947,6 +1003,140 @@ export async function routerPilotage(req, res, url, ip) {
     return json(res, T.ajouterTache({ titre: `Diagnostic : ${v.titre}`, date: S.DATE.test(b.date) ? b.date : Q.aujourdhui(), priorite: 'normale', note: `${v.pourquoi} (${v.base})` }), 201)
   }
   if (route === '/agents' && methode === 'GET') return json(res, DIA.agents())
+
+  // Notifications en temps réel, abonnements push
+  if (route === '/evenements' && methode === 'GET') return json(res, { evenements: EV.recents(Number(url.searchParams.get('n')) || 50), nonLus: EV.nonLus() })
+  if (route === '/evenements/flux' && methode === 'GET') return EV.flux(res)
+  if (route === '/evenements/lus' && methode === 'POST') return json(res, EV.marquerLus())
+  if (route === '/push' && methode === 'GET') return json(res, { configure: EV.pushConfigure(), cle: EV.clePublique(), abonnements: EV.abonnements() })
+  if (route === '/push' && methode === 'POST') return json(res, EV.abonner(await lireJson(req, 8192)), 201)
+  if ((r = m(/^\/api\/pilotage\/push\/(push_[a-f0-9]{24})$/)) && methode === 'DELETE') return json(res, EV.desabonner(r[1]))
+
+  // Journal « qui a vu quoi »
+  if (route === '/consultations' && methode === 'GET') {
+    const formation = url.searchParams.get('formation')
+    const personne = url.searchParams.get('personne')
+    return json(res, { lignes: EV.acces({ formation: S.ID.test(formation || '') ? formation : null, personne: S.ID.test(personne || '') ? personne : null }), integrite: EV.verifierAcces() })
+  }
+
+  // Alertes, voyants, quota Airtable
+  if (route === '/alertes' && methode === 'GET') return json(res, { alertes: AL.alertes(), voyants: AL.voyants(), quota: AL.quota(), recopie: AT.apercuAlertes(AL.alertes()) })
+  if (route === '/alertes/airtable' && methode === 'POST') return json(res, await AT.recopierAlertes(AL.alertes()))
+  if (route === '/quota' && methode === 'GET') return json(res, AL.quota())
+
+  // À signer par le dirigeant : documents officiels (Airtable), signature + tampon, PDF libre
+  if (route === '/a-signer' && methode === 'GET') return json(res, { officiels: AL.documentsAValider(), paraphe: PA.etat(), enAttente: db.lister('signature', (x) => x.statut === 'a_signer' && x.expire > Date.now()).map((x) => ({ id: x.id, titre: x.titre, signataire: x.signataire.nom, depuis: x.cree, formation: x.formation })) })
+  if (route === '/a-signer/officiels' && methode === 'POST') return json(res, await AT.documentsOfficiels({ forcer: true }))
+  if ((r = m(/^\/api\/pilotage\/a-signer\/officiels\/(rec[A-Za-z0-9]{14})\/valider$/)) && methode === 'POST') return json(res, await AT.validerDocumentOfficiel(r[1]))
+  if (route === '/signer-pdf' && methode === 'POST') {
+    const octets = await lireCorps(req, 20 * 1024 * 1024)
+    const titre = S.texte(url.searchParams.get('titre'), 160) || 'Document'
+    const out = await PA.apposerPdf(octets, { titre, page: url.searchParams.get('page') === 'premiere' ? 'premiere' : 'derniere' })
+    const original = stockerFichier(octets, 'application/pdf', { categorie: 'a_signer', titre })
+    const signe = stockerFichier(out.octets, 'application/pdf', { categorie: 'signe_dirigeant', titre, original: original.id })
+    return json(res, { original: original.id, signe: signe.id, empreinteOriginal: out.original, empreinteSigne: out.signe }, 201)
+  }
+  if ((r = m(/^\/api\/pilotage\/paraphe\/(signature|tampon)$/))) {
+    if (methode === 'POST') return json(res, PA.deposer(r[1], await lireCorps(req, 400 * 1024)), 201)
+    if (methode === 'DELETE') return json(res, PA.retirer(r[1]))
+    if (methode === 'GET') {
+      const i = PA.apercu(r[1])
+      if (!i) throw erreur(404, 'Aucune image déposée.')
+      return envoyer(res, 200, i.octets, i.type, { 'Content-Security-Policy': "default-src 'none'; sandbox" })
+    }
+  }
+
+  // Parcours documentaire, formulaires, émargement électronique
+  if ((r = m(/^\/api\/pilotage\/formations\/([A-Za-z0-9_-]{3,40})\/parcours$/)) && methode === 'GET') {
+    const f = db.lire('formation', r[1])
+    if (!f) throw erreur(404, 'Formation introuvable.')
+    return json(res, PC.parcours(f, Q.aujourdhui()))
+  }
+  if ((r = m(/^\/api\/pilotage\/formations\/([A-Za-z0-9_-]{3,40})\/formulaires(\/pdf)?$/))) {
+    const f = db.lire('formation', r[1])
+    if (!f) throw erreur(404, 'Formation introuvable.')
+    if (!r[2] && methode === 'GET') return json(res, { modeles: Object.fromEntries(Object.entries(FO.MODELES).map(([k, v]) => [k, { titre: v.titre, action: v.action }])), formulaires: db.lister('formulaire', (x) => x.formation === f.id).map(FO.suivi) })
+    if (!r[2] && methode === 'POST') {
+      const b = await lireJson(req)
+      return json(res, await FO.creer(f, { modele: b.modele, titre: b.titre, destinataires: b.destinataires, echeance: b.echeance }), 201)
+    }
+    if (r[2] && methode === 'POST') {
+      const octets = await lireCorps(req, 20 * 1024 * 1024)
+      if (typeImage(octets) !== 'application/pdf') throw erreur(415, 'PDF attendu.')
+      const fic = stockerFichier(octets, 'application/pdf', { formation: f.id, categorie: 'modele_formulaire' })
+      return json(res, await FO.creer(f, { titre: url.searchParams.get('titre'), action: url.searchParams.get('action'), destinataires: (url.searchParams.get('destinataires') || '').split(','), echeance: url.searchParams.get('echeance'), pdf: { fichier: fic.id, octets } }), 201)
+    }
+  }
+  if ((r = m(/^\/api\/pilotage\/formulaires\/(frm_[A-Za-z0-9_-]+)\/(envoyer|clore)$/)) && methode === 'POST') {
+    const frm = db.lire('formulaire', r[1])
+    if (!frm) throw erreur(404, 'Document introuvable.')
+    if (r[2] === 'clore') return json(res, FO.cloturer(frm.id))
+    const f = db.lire('formation', frm.formation)
+    const blanche = SD.sousTraitance(f) || !!f.marqueBlanche
+    // Une demande par personne, dans la file « À valider » : rien ne part sans le dirigeant
+    const envois = frm.destinataires.filter((id) => !FO.reponseDe(frm.id, id)).map((id) => {
+      const pers = db.lire('personne', id)
+      const dest = { email: pers?.email || '', nom: pers?.nom || '' }
+      return ENV.preparer({ type: 'formulaire', objet: `${FO.ACTIONS[frm.action]} : ${frm.titre}`, corps: `${ENV.formuleAppel(dest)}\n\nDans le cadre de la formation « ${f.intitule} », merci de bien vouloir ${{ donner: 'consulter', lire: 'lire', signer: 'lire et signer', remplir: 'compléter' }[frm.action]} le document « ${frm.titre} »${frm.echeance ? ` avant le ${frm.echeance}` : ''} :\n${lienAcces(f, id)}&fo=${frm.id}\n\nCela prend quelques minutes, depuis un téléphone ou un ordinateur (lecture en grands caractères possible).\n\nBien cordialement,\n${blanche ? f.centre?.nom || '' : SD.organisme().representant || ''}`, destinataire: dest, lien: { module: 'formations', id: f.id } })
+    })
+    return json(res, { envois: envois.length }, 201)
+  }
+  if ((r = m(/^\/api\/pilotage\/remplissages\/(rem_[A-Za-z0-9_-]+)\/document$/)) && methode === 'GET') {
+    const rem = db.lire('remplissage', r[1])
+    if (!rem) throw erreur(404, 'Réponse introuvable.')
+    if (rem.resultat?.fichier) return envoyer(res, 200, readFileSync(join(FICHIERS(), rem.resultat.fichier)), 'application/pdf', { 'Content-Security-Policy': "default-src 'none'; sandbox", 'Content-Disposition': 'inline; filename="reponse.pdf"' })
+    const frm = db.lire('formulaire', rem.formulaire)
+    const pers = db.lire('personne', rem.personne)
+    const corps = `<h1>${S.html(frm.titre)}</h1><p>${S.html(pers?.nom || '')} — ${S.html(new Date(rem.date).toLocaleString('fr-FR', { timeZone: 'Indian/Reunion' }))} (heure de La Réunion)${rem.signe ? ` — signé par <b>${S.html(rem.signe.nom)}</b>` : rem.lu ? ' — lu' : ''}</p><dl>${frm.champs.map((c) => `<dt>${S.html(c.libelle)}</dt><dd>${S.html(c.type === 'case' ? (rem.valeurs[c.nom] ? 'Oui' : 'Non') : rem.valeurs[c.nom] || '—')}</dd>`).join('')}</dl>${rem.signe?.trace ? `<img alt="Signature de ${S.html(rem.signe.nom)}" src="${rem.signe.trace}" style="max-height:80px">` : ''}`
+    return servirDocument(res, url, DOC.page(frm.titre, corps, { pied: 'Réponse enregistrée dans YEBA Center — journal de preuves chaîné' }), nomFichier(frm.titre))
+  }
+  if ((r = m(/^\/api\/pilotage\/formations\/([A-Za-z0-9_-]{3,40})\/feuille-emargement$/)) && methode === 'GET') {
+    const f = db.lire('formation', r[1])
+    const date = url.searchParams.get('date')
+    if (!f || !S.DATE.test(date || '')) throw erreur(400, 'Formation et date requises.')
+    let contenu = DOC.page(`Feuille d’émargement ${date}`, PR.feuille(f, date, S.html), { pied: 'Émargement électronique — YEBA Center' })
+    if (url.searchParams.get('paraphe') === '1') contenu = PA.apposerHtml(contenu, { titre: `Feuille d’émargement ${date} — ${f.intitule}` })
+    return servirDocument(res, url, contenu, nomFichier(`Emargement-${date}-${f.intitule}`))
+  }
+
+  // Revue trimestrielle (ind. 32) et registre des risques (DOC-25)
+  if (route === '/risques' && methode === 'GET') return json(res, RV.risques())
+  if (route === '/risques' && methode === 'POST') return json(res, RV.importerRisques((await lireJson(req, 512 * 1024)).risques), 201)
+  if (route === '/revues' && methode === 'GET') return json(res, db.lister('revue').reverse().map(({ html, mesures, risques, ...x }) => ({ ...x, risques: risques.length })))
+  if (route === '/revues' && methode === 'POST') {
+    const b = await lireJson(req)
+    return json(res, RV.generer(b.trimestre || RV.trimestreDe(Q.aujourdhui()), { participants: b.participants ? S.texte(b.participants, 400) : undefined }), 201)
+  }
+  if ((r = m(/^\/api\/pilotage\/revues\/(rev_[A-Za-z0-9_-]+)(?:\/(valider|document))?$/))) {
+    if (!r[2] && methode === 'GET') return json(res, db.lire('revue', r[1]) || (() => { throw erreur(404, 'Revue introuvable.') })())
+    if (!r[2] && methode === 'PATCH') return json(res, RV.completer(r[1], await lireJson(req, 128 * 1024)))
+    const rv = db.lire('revue', r[1])
+    if (!rv) throw erreur(404, 'Revue introuvable.')
+    const page = () => DOC.page(`Revue trimestrielle ${rv.trimestre}`, RV.compteRendu(db.lire('revue', r[1]), S.html, SD.organisme()), { pied: 'Revue trimestrielle — YEBA-DOC-25 — RNQ indicateur 32' })
+    if (r[2] === 'document' && methode === 'GET') return servirDocument(res, url, rv.statut === 'validee' ? rv.html : page(), nomFichier(`Revue-${rv.trimestre}`))
+    if (r[2] === 'valider' && methode === 'POST') {
+      const brouillon = db.lire('revue', r[1])
+      const html = DOC.page(`Revue trimestrielle ${brouillon.trimestre}`, RV.compteRendu({ ...brouillon, statut: 'validee', valideeLe: new Date().toISOString(), html: null }, S.html, SD.organisme()), { pied: 'Revue trimestrielle validée — YEBA-DOC-25 — RNQ indicateur 32' })
+      const v = RV.valider(r[1], html)
+      return json(res, { ...v, html: undefined })
+    }
+  }
+
+  // Veille réglementaire automatique (ind. 23, 24, 25) : propositions, jamais de modification seule
+  if (route === '/veille' && methode === 'GET') return json(res, { propositions: VE.propositions(url.searchParams.get('statut') ?? 'a_examiner'), derniere: db.reglage('derniereVeille'), sources: VE.sources() })
+  if (route === '/veille/collecter' && methode === 'POST') return json(res, await VE.collecter())
+  if (route === '/veille/sources' && methode === 'PUT') return json(res, VE.definirSources((await lireJson(req)).sources))
+  if ((r = m(/^\/api\/pilotage\/veille\/(pve_[A-Za-z0-9_-]+)\/(accepter|ecarter)$/)) && methode === 'POST') {
+    const b = await lireJson(req)
+    return json(res, r[2] === 'accepter' ? VE.accepter(r[1], { impact: b.impact, action: b.action, categorie: ['legale', 'metiers', 'pedagogique', 'technologique', 'handicap'].includes(b.categorie) ? b.categorie : undefined, amelioration: b.amelioration === true, echeance: S.DATE.test(b.echeance || '') ? b.echeance : null }) : VE.ecarter(r[1], b.motif))
+  }
+  if (route === '/certificat' && methode === 'PATCH') {
+    const b = await lireJson(req)
+    if (!S.DATE.test(b.fin || '')) throw erreur(400, 'Date de fin du certificat requise (AAAA-MM-JJ).')
+    db.regler('certificatQualiopi', { numero: S.texte(b.numero, 40), fin: b.fin, aConfirmer: false })
+    db.tracer('certificat.maj', { numero: S.texte(b.numero, 40), fin: b.fin }, 'dirigeant')
+    return json(res, { ok: true })
+  }
 
   // Réglages, journal
   if (route === '/reglages' && methode === 'GET') return json(res, { vendeur: { ...F.VENDEUR_DEFAUT, ...db.reglage('vendeur', {}) }, delaiPaiementJours: db.reglage('delaiPaiementJours', 30), publication: db.reglage('publication', PUBLICATION_DEFAUT) })

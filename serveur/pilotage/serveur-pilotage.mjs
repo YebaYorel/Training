@@ -8,9 +8,11 @@
 //   npm run pilotage -- sauvegarde → sauvegarde immédiate de la base (14 dernières conservées)
 import { createServer } from 'node:http'
 import { createInterface } from 'node:readline/promises'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, generateKeyPairSync } from 'node:crypto'
 import * as db from './entrepot.mjs'
 import * as S from './securite.mjs'
+import * as EV from './evenements.mjs'
+import * as VE from './veille.mjs'
 import { routerPilotage, servirAppli } from './routes.mjs'
 
 const E = process.env
@@ -35,6 +37,7 @@ function erreurJson(res, e) {
 export function demarrerPilotage(port = PORT, hote = E.HOTE || '127.0.0.1') {
   if (!E.PILOTAGE_SECRET || E.PILOTAGE_SECRET.length < 32) throw new Error('PILOTAGE_SECRET manquant (32 caractères minimum) : lancez « npm run pilotage -- init ».')
   db.ouvrir()
+  EV.brancher() // signatures, émargements, questionnaires → notifications en temps réel (écran + téléphone)
   const serveur = createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://local')
@@ -66,6 +69,29 @@ export function demarrerPilotage(port = PORT, hote = E.HOTE || '127.0.0.1') {
     minuterie.unref()
     serveur.on('close', () => clearInterval(minuterie))
   }
+  // Tâches quotidiennes : sceau du journal des consultations (preuve RGPD/Qualiopi) et veille réglementaire.
+  // La veille ne fait que PROPOSER : rien n'entre au registre sans l'acceptation du dirigeant.
+  if (E.PILOTAGE_BASE !== ':memory:') {
+    const quotidien = async () => {
+      try {
+        EV.sceller()
+      } catch (e) {
+        console.error('[pilotage] sceau des consultations :', e.message)
+      }
+      if (E.PILOTAGE_VEILLE_AUTO === '0') return
+      try {
+        await VE.collecter()
+      } catch (e) {
+        console.error('[pilotage] veille :', e.message)
+      }
+    }
+    const premier = setTimeout(quotidien, 60 * 1000)
+    const minuterie = setInterval(quotidien, 24 * 3600 * 1000)
+    premier.unref()
+    minuterie.unref()
+    serveur.on('close', () => (clearTimeout(premier), clearInterval(minuterie)))
+  }
+  serveur.on('close', () => EV.debrancher())
   return new Promise((ok) => serveur.listen(port, hote, () => ok(serveur)))
 }
 
@@ -83,6 +109,13 @@ async function initialiser() {
   console.log(`PILOTAGE_SECRET=${randomBytes(32).toString('base64url')}`)
   console.log(`\nDans votre application d'authentification (Aegis, 2FAS, Google Authenticator…), ajoutez :`)
   console.log(`otpauth://totp/${libelle}?secret=${secretTotp}&issuer=${libelle}&digits=6&period=30\n`)
+  // Clés VAPID (notifications sur téléphone, sans contenu : aucun nom ne transite par Google/Apple/Mozilla)
+  const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+  const jwk = publicKey.export({ format: 'jwk' })
+  const brut = Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x, 'base64url'), Buffer.from(jwk.y, 'base64url')])
+  console.log(`PILOTAGE_VAPID_PUBLIC=${brut.toString('base64url')}`)
+  console.log(`PILOTAGE_VAPID_PRIVE=${privateKey.export({ format: 'jwk' }).d}`)
+  console.log(`PILOTAGE_VAPID_CONTACT=mailto:votre-adresse-de-contact (à compléter)\n`)
 }
 
 if (process.argv[1]?.endsWith('serveur-pilotage.mjs')) {

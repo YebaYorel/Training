@@ -14,12 +14,13 @@ import { enregistrer, lire, lister, modifier, nouvelId, tracer } from './entrepo
 import { normaliser, jaroWinkler } from './crm.mjs'
 import { DOCUMENTS, finRetractation, manques, organisme, produire } from './session-docs.mjs'
 import { aujourdhui } from './qualiopi.mjs'
+import { disponible as parapheDisponible, imagesHtml } from './paraphe.mjs'
 
 const empreinte = (x) => createHash('sha256').update(x).digest('hex')
 const JOURS = 30
 
 /** Crée la demande de signature (l'organisme signe d'abord). Refusée si le document est incomplet. */
-export function demander(f, { document, personne = null, signataire }) {
+export function demander(f, { document, personne = null, signataire, paraphe = false }) {
   if (!DOCUMENTS[document]?.signable) throw Object.assign(new Error('Seules la convention et le contrat se signent ici.'), { code: 400 })
   const m = manques(document, f, personne)
   if (m.length) throw Object.assign(new Error('Document incomplet : ' + m.join(' ; ')), { code: 409, manques: m })
@@ -28,6 +29,11 @@ export function demander(f, { document, personne = null, signataire }) {
   for (const s of deja) modifier('signature', s.id, (x) => Object.assign(x, { statut: 'remplacee' }))
   const o = organisme()
   const organismeSigne = { nom: o.representant, date: new Date().toISOString(), mode: 'session dirigeant + 2FA' }
+  // Signature manuscrite et tampon : seulement si le dirigeant le demande (option proposée, jamais imposée).
+  if (paraphe) {
+    if (!parapheDisponible()) throw Object.assign(new Error('Déposez d’abord votre signature et/ou votre tampon dans Réglages.'), { code: 409 })
+    organismeSigne.images = imagesHtml()
+  }
   const contenu = produire(document, f, personne, { signature: { organisme: organismeSigne } })
   const s = enregistrer('signature', {
     id: nouvelId('sig_'),

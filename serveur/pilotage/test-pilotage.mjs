@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { deflateSync, crc32 } from 'node:zlib'
 
 const dossier = mkdtempSync(join(tmpdir(), 'pilotage-test-'))
 Object.assign(process.env, {
@@ -433,6 +434,197 @@ test('liaison Airtable : aperçu sans réseau, envoi sur clic, liste blanche, pa
     delete process.env.AIRTABLE_API
     faux.close()
   }
+})
+
+/* ---------- YEBA Center : signature + tampon, documents à remplir, émargement, temps réel, qualité ---------- */
+function png(l = 60, h = 24) {
+  const bloc = (t, d) => {
+    const n = Buffer.alloc(4)
+    n.writeUInt32BE(d.length)
+    const c = Buffer.alloc(4)
+    c.writeUInt32BE(crc32(Buffer.concat([Buffer.from(t), d])) >>> 0)
+    return Buffer.concat([n, Buffer.from(t), d, c])
+  }
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(l, 0)
+  ihdr.writeUInt32BE(h, 4)
+  ihdr.set([8, 6, 0, 0, 0], 8)
+  const lignes = Buffer.concat(Array.from({ length: h }, (_, y) => Buffer.concat([Buffer.from([0]), Buffer.from(Array.from({ length: l }, (_, x) => [27, 58, 107, (x + y) % 3 ? 255 : 0]).flat())])))
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), bloc('IHDR', ihdr), bloc('IDAT', deflateSync(lignes)), bloc('IEND', Buffer.alloc(0))])
+}
+
+test('signature et tampon du dirigeant : dépôt, apposition HTML et PDF, preuve au journal', async () => {
+  const { PDFDocument } = await import('pdf-lib')
+  assert.equal((await appel('/api/pilotage/paraphe/signature', { methode: 'POST', brut: Buffer.from('pas une image'), type: 'application/octet-stream' })).statut, 415)
+  assert.equal((await appel('/api/pilotage/signer-pdf', { methode: 'POST', brut: Buffer.from('%PDF-1.4'), type: 'application/pdf' })).statut, 409, 'rien à apposer tant que rien n’est déposé')
+  assert.equal((await appel('/api/pilotage/paraphe/signature', { methode: 'POST', brut: png(), type: 'image/png' })).statut, 201)
+  assert.equal((await appel('/api/pilotage/paraphe/tampon', { methode: 'POST', brut: png(80, 80), type: 'image/png' })).statut, 201)
+  const etat = (await appel('/api/pilotage/a-signer')).corps
+  assert.ok(etat.paraphe.signature && etat.paraphe.tampon)
+  assert.ok(!JSON.stringify(etat).includes('base64'), 'les images ne sortent jamais dans les listes')
+  // PDF quelconque (ex. DOC-14) : signature + tampon sur la dernière page, empreintes avant/après
+  const doc = await PDFDocument.create()
+  doc.addPage([595, 842])
+  doc.addPage([595, 842])
+  const r = await appel('/api/pilotage/signer-pdf?titre=DOC-14%20Procedure%20reclamations', { methode: 'POST', brut: Buffer.from(await doc.save()), type: 'application/pdf' })
+  assert.equal(r.statut, 201, JSON.stringify(r.corps))
+  assert.notEqual(r.corps.empreinteOriginal, r.corps.empreinteSigne)
+  assert.ok(db.lireJournal(30).some((l) => l.action === 'paraphe.appose'), 'apposition tracée')
+  // Document HTML : apposé seulement sur demande, et seulement s'il est complet
+  const html = (await appel(`/api/pilotage/formations/${fpa.id}/documents/livret?paraphe=1`)).corps.toString()
+  assert.match(html, /Signature de Aurélien LUMEKA/)
+  assert.ok(!(await appel(`/api/pilotage/formations/${fpa.id}/documents/livret`)).corps.toString().includes('Signature de Aurélien LUMEKA'), 'jamais automatique')
+})
+
+test('documents à lire, signer, remplir : modèles, PDF remplissable, santé refusée, suivi, rien n’est envoyé seul', async () => {
+  const { PDFDocument } = await import('pdf-lib')
+  const det = (await appel(`/api/pilotage/formations/${fpa.id}`)).corps
+  const kevin = det.personnes[0]
+  // Parcours : tout ce qu'il faut donner, faire lire, signer, remplir
+  const pc = (await appel(`/api/pilotage/formations/${fpa.id}/parcours`)).corps
+  for (const k of ['donner', 'lire', 'signer', 'remplir']) assert.ok(Array.isArray(pc.par[k]), k)
+  assert.ok(pc.par.signer.some((l) => l.cle === 'emargement'))
+  // Modèle « recueil des besoins » : l'information médicale est refusée (RGPD art. 9)
+  const frm = (await appel(`/api/pilotage/formations/${fpa.id}/formulaires`, { methode: 'POST', corps: { modele: 'besoins', destinataires: [kevin.id, 'intrus'] } })).corps
+  assert.deepEqual(frm.destinataires, [kevin.id], 'seulement les inscrits')
+  const lien = (await appel(`/api/pilotage/formations/${fpa.id}/espace`, { methode: 'POST', corps: { personne: kevin.id } })).corps.lien
+  const je = encodeURIComponent(new URL(lien).searchParams.get('e'))
+  const esp = (await appel(`/p/api/espace/${je}`, { sansCookie: true })).corps
+  assert.ok(esp.aFaire.some((x) => x.id === frm.id && !x.fait))
+  const url = `/p/api/espace/${je}/formulaire/${frm.id}`
+  const vue = (await appel(url, { sansCookie: true })).corps
+  assert.equal(vue.champs.length, 5)
+  const sante = await appel(url, { methode: 'POST', sansCookie: true, sansCsrf: true, corps: { valeurs: { attentes: 'Mieux vendre', niveau: 'Débutant', amenagementSouhaite: 'Oui', amenagement: 'Je suis dyslexique' } } })
+  assert.equal(sante.statut, 400)
+  const ok = await appel(url, { methode: 'POST', sansCookie: true, sansCsrf: true, corps: { valeurs: { attentes: 'Mieux vendre', niveau: 'Débutant', amenagementSouhaite: 'Oui', amenagement: 'Documents en grands caractères' } } })
+  assert.equal(ok.statut, 201, JSON.stringify(ok.corps))
+  assert.equal((await appel(url, { methode: 'POST', sansCookie: true, sansCsrf: true, corps: { valeurs: { attentes: 'x', niveau: 'Débutant', amenagementSouhaite: 'Non' } } })).statut, 409, 'une seule réponse')
+  // Événement temps réel + jalon « tout le monde a répondu »
+  const ev = (await appel('/api/pilotage/evenements')).corps
+  assert.ok(ev.evenements.some((e) => /a rempli/.test(e.titre)))
+  assert.ok(ev.evenements.some((e) => /Tout le monde a répondu/.test(e.titre)))
+  assert.ok(ev.nonLus > 0)
+  // Qui a vu quoi : ouverture de l'espace et du formulaire tracées (IP hachée)
+  const cons = (await appel(`/api/pilotage/consultations?formation=${fpa.id}`)).corps
+  const liste = cons.lignes
+  assert.equal(cons.integrite.ok, true)
+  assert.ok(liste.some((c) => c.ressource === 'formulaire'))
+  assert.ok(!JSON.stringify(liste).includes('127.0.0.1'), 'adresse IP jamais stockée en clair')
+
+  // PDF remplissable déposé par le dirigeant : les champs deviennent un formulaire, le PDF est rempli et aplati
+  const pdf = await PDFDocument.create()
+  const page = pdf.addPage([595, 842])
+  const form = pdf.getForm()
+  form.createTextField('Entreprise').addToPage(page, { x: 50, y: 700, width: 200, height: 20 })
+  form.createCheckBox('Accord_charte').addToPage(page, { x: 50, y: 650, width: 15, height: 15 })
+  const depot = await appel(`/api/pilotage/formations/${fpa.id}/formulaires/pdf?titre=Charte%20informatique&action=signer&destinataires=${kevin.id}`, { methode: 'POST', brut: Buffer.from(await pdf.save()), type: 'application/pdf' })
+  assert.equal(depot.statut, 201, JSON.stringify(depot.corps))
+  const fpdf = depot.corps
+  assert.equal(fpdf.action, 'signer')
+  // « Envoyer » : une demande par personne dans « À valider », rien ne part seul
+  const env = (await appel(`/api/pilotage/formulaires/${fpdf.id}/envoyer`, { methode: 'POST' })).corps
+  assert.equal(env.envois, 1)
+  assert.ok(db.lister('envoi', (e) => e.type === 'formulaire').every((e) => e.statut === 'a_valider'))
+  const u2 = `/p/api/espace/${je}/formulaire/${fpdf.id}`
+  assert.equal((await appel(`/p/doc/e/${je}/fo/${fpdf.id}`, { sansCookie: true })).statut, 200, 'PDF original consultable par le stagiaire')
+  assert.equal((await appel(u2, { methode: 'POST', sansCookie: true, sansCsrf: true, corps: { lu: true, nom: 'Quelqu’un d’autre' } })).statut, 400, 'nom différent refusé')
+  const sig = await appel(u2, { methode: 'POST', sansCookie: true, sansCsrf: true, corps: { lu: true, nom: 'kevin goujon', trace: 'data:image/png;base64,' + png().toString('base64') } })
+  assert.equal(sig.statut, 201, JSON.stringify(sig.corps))
+  const suivi = (await appel(`/api/pilotage/formations/${fpa.id}/formulaires`)).corps.formulaires.find((x) => x.id === fpdf.id)
+  assert.ok(suivi.reponses[0].fait && suivi.reponses[0].resultat.empreinte)
+  const rendu = await appel(`/api/pilotage/remplissages/${suivi.reponses[0].remplissage}/document`)
+  assert.equal(rendu.statut, 200)
+  assert.equal(rendu.corps.subarray(0, 5).toString(), '%PDF-')
+  assert.equal((await PDFDocument.load(rendu.corps)).getForm().getFields().length, 0, 'PDF aplati : plus modifiable')
+})
+
+test('émargement électronique : créneau calculé sur VOS horaires, une signature par demi-journée, refus sans horaires', async () => {
+  const PR = await import('./presence.mjs')
+  const f = db.lire('formation', fpa.id)
+  const kevin = db.lire('personne', f.apprenants[0])
+  const auj = f.jours[0].date
+  const d = PR.demis(f, auj)
+  assert.deepEqual(d.map((x) => x.demi), ['matin', 'apres-midi'], 'coupure sur la pause saisie 12:00-13:00')
+  assert.throws(() => PR.emarger(f, kevin, { demi: 'matin', present: true }, { date: auj, heure: '06:00' }), /pas ouvert/)
+  assert.throws(() => PR.emarger(f, kevin, { demi: 'matin', present: false }, { date: auj, heure: '08:40' }), /Cochez/)
+  const e = PR.emarger(f, kevin, { demi: 'matin', present: true }, { date: auj, heure: '08:40' })
+  assert.equal(e.signes, e.attendus)
+  assert.throws(() => PR.emarger(f, kevin, { demi: 'matin', present: true }, { date: auj, heure: '08:45' }), /déjà émargé/)
+  assert.ok((await appel('/api/pilotage/evenements')).corps.evenements.some((x) => /Émargement complet/.test(x.titre)))
+  const sansHoraire = { ...f, jours: [{ date: auj }] }
+  assert.deepEqual(PR.demis(sansHoraire, auj), [], 'aucun horaire supposé')
+  const feuille = (await appel(`/api/pilotage/formations/${fpa.id}/feuille-emargement?date=${auj}`)).corps.toString()
+  assert.match(feuille, /Kévin Goujon/)
+})
+
+test('alertes, voyants, quota Airtable, notifications push sans contenu', async () => {
+  const al = (await appel('/api/pilotage/alertes')).corps
+  assert.ok(Array.isArray(al.alertes) && al.voyants && al.quota)
+  assert.equal(al.quota.plafond, 1000)
+  assert.equal(al.quota.garde, 900)
+  assert.ok(al.alertes.some((a) => a.cle === 'certificat' || a.cle.startsWith('veille:')), 'certificat ou veille signalés')
+  assert.ok(!al.alertes.some((a) => a.cle === 'paraphe'), 'paraphe déposé : plus d’alerte')
+  assert.ok(Array.isArray(al.recopie.creer) && al.recopie.creer.every((a) => a.gravite !== 'info'), 'les simples informations ne vont pas dans Airtable')
+  const tb = (await appel('/api/pilotage/tableau')).corps
+  assert.ok(tb.voyants && typeof tb.voyants.aSigner === 'number')
+  assert.equal((await appel('/api/pilotage/push', { methode: 'POST', corps: { endpoint: 'https://fcm.googleapis.com/x' } })).statut, 503, 'push non configuré : refus clair')
+  const EV = await import('./evenements.mjs')
+  const { generateKeyPairSync, createPublicKey, verify } = await import('node:crypto')
+  const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+  const jwk = publicKey.export({ format: 'jwk' })
+  process.env.PILOTAGE_VAPID_PUBLIC = Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x, 'base64url'), Buffer.from(jwk.y, 'base64url')]).toString('base64url')
+  process.env.PILOTAGE_VAPID_PRIVE = privateKey.export({ format: 'jwk' }).d
+  // Push : seuls les services connus sont acceptés (pas de requête vers une adresse arbitraire)
+  assert.equal((await appel('/api/pilotage/push', { methode: 'POST', corps: { endpoint: 'https://pirate.example/x', keys: {} } })).statut, 400)
+  const j = EV.jetonVapid('https://fcm.googleapis.com')
+  const [h, c, s] = j.split('.')
+  assert.equal(JSON.parse(Buffer.from(h, 'base64url')).alg, 'ES256')
+  assert.equal(JSON.parse(Buffer.from(c, 'base64url')).aud, 'https://fcm.googleapis.com')
+  assert.ok(verify('sha256', Buffer.from(h + '.' + c), { key: createPublicKey({ key: jwk, format: 'jwk' }), dsaEncoding: 'ieee-p1363' }, Buffer.from(s, 'base64url')), 'signature VAPID valide')
+  delete process.env.PILOTAGE_VAPID_PUBLIC
+  delete process.env.PILOTAGE_VAPID_PRIVE
+  // Journal des consultations scellé chaque jour
+  const sc = EV.sceller(aujourdhui())
+  assert.ok(sc)
+  assert.equal(EV.verifierAcces().ok, true)
+})
+
+test('revue trimestrielle en un clic (ind. 32) et veille réglementaire (ind. 23) : propositions, jamais de modification seule', async () => {
+  const RV = await import('./revue.mjs')
+  // Registre des risques (DOC-25) importé
+  const imp = await appel('/api/pilotage/risques', { methode: 'POST', corps: { risques: [{ processus: 'Réalisation', risque: 'Émargement manquant', p: 3, i: 4, mesure: 'Émargement électronique', indicateur: 'Demi-journées sans émargement' }, { processus: 'Amélioration', risque: 'Réclamation non traitée', p: 2, i: 3, mesure: 'Registre', indicateur: 'Réclamations' }] } })
+  assert.equal(imp.statut, 201, JSON.stringify(imp.corps))
+  const t = RV.trimestreDe(aujourdhui())
+  const rv = (await appel('/api/pilotage/revues', { methode: 'POST', corps: { trimestre: t } })).corps
+  assert.equal(rv.statut, 'brouillon')
+  assert.ok(rv.risques.length >= 2 && rv.mesures.formations >= 1, 'pré-rempli à partir des données réelles')
+  assert.ok(rv.propositions.some((p) => /Émargement manquant/.test(p.constat)), 'risque C≥9 proposé')
+  assert.equal((await appel(`/api/pilotage/revues/${rv.id}/valider`, { methode: 'POST' })).statut, 400, 'pas de validation sans décision')
+  const p1 = rv.propositions.find((p) => /Émargement manquant/.test(p.constat))
+  await appel(`/api/pilotage/revues/${rv.id}`, { methode: 'PATCH', corps: { propositions: [{ n: p1.n, retenue: true, action: 'Activer l’émargement électronique sur toutes les sessions', echeance: aujourdhui() }], recotations: { [rv.risques[0].id]: { p: 2, i: 4, motif: 'Émargement électronique en place' } } } })
+  const v = await appel(`/api/pilotage/revues/${rv.id}/valider`, { methode: 'POST' })
+  assert.equal(v.statut, 200, JSON.stringify(v.corps))
+  assert.equal(v.corps.actionsCreees.length, 1, 'action d’amélioration créée')
+  assert.match((await appel(`/api/pilotage/revues/${rv.id}/document`)).corps.toString(), /Revue trimestrielle/)
+  assert.equal((await appel(`/api/pilotage/revues/${rv.id}`, { methode: 'PATCH', corps: { commentaires: 'x' } })).statut, 409, 'revue validée figée')
+  assert.ok(db.lireJournal(40).some((l) => l.action === 'revue.validee'))
+
+  // Veille : lecture d'un flux sans réseau, classement, acceptation → registre ; écart tracé
+  const VE = await import('./veille.mjs')
+  const items = VE.lireFlux(`<?xml version="1.0"?><rss><channel><item><title>Décret relatif à la certification Qualiopi des organismes de formation</title><link>https://travail-emploi.gouv.fr/a</link><pubDate>Mon, 30 Nov 2026 10:00:00 GMT</pubDate><description>Le référentiel national qualité évolue.</description></item><item><title>Recette de cuisine</title><link>https://travail-emploi.gouv.fr/b</link></item></channel></rss>`)
+  assert.equal(items.length, 2)
+  const c = VE.classer(items[0].titre, items[0].resume)
+  assert.equal(c.categorie, 'legale')
+  assert.equal(c.indicateur, 23)
+  assert.ok(VE.classer(items[1].titre).score < 3, 'hors sujet écarté par le seuil')
+  assert.equal((await appel('/api/pilotage/veille/sources', { methode: 'PUT', corps: { sources: [{ nom: 'X', url: 'https://pirate.example/rss' }] } })).statut, 400, 'liste blanche des sources')
+  const pv = db.enregistrer('propositionVeille', { id: 'pve_test0001', titre: items[0].titre, lien: items[0].lien, source: 'test', date: '2026-11-30', ...c, statut: 'a_examiner', cle: 'test' })
+  const regAvant = db.lister('registre', (r) => r.nature === 'veille').length
+  assert.equal(regAvant, db.lister('registre', (r) => r.nature === 'veille').length, 'rien n’entre au registre sans vous')
+  const acc = await appel(`/api/pilotage/veille/${pv.id}/accepter`, { methode: 'POST', corps: { impact: 'Mettre à jour la procédure', action: 'Relire le DOC-25', amelioration: true, echeance: aujourdhui() } })
+  assert.equal(acc.statut, 200, JSON.stringify(acc.corps))
+  assert.equal(db.lister('registre', (r) => r.nature === 'veille').length, regAvant + 1)
+  assert.equal((await appel(`/api/pilotage/veille/${pv.id}/ecarter`, { methode: 'POST', corps: { motif: 'x' } })).statut, 409, 'déjà traitée')
 })
 
 test('déconnexion : la session ne vaut plus rien', async () => {

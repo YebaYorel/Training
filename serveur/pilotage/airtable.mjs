@@ -29,6 +29,8 @@ export const TABLES = {
   presences: 'tblUF2NHzUmDECDIW',
   evaluations: 'tbllQ4ydL7V62z4kC',
   preuves: 'tblmdeNVCQhf9NW4T',
+  documents: 'tblSCxGvNSDdH3Blt',
+  alertes: 'tbl4Vt26ab6tiPV0J',
 }
 export const CHAMPS = {
   apprenants: { nom: 'fldd30LNm9EjqnjCT', email: 'fldyISG2qSqLAI2Mt', telephone: 'fld3gaUVVB5x5Tkoy', statut: 'fldLCCHJqdugoNiON' },
@@ -36,6 +38,8 @@ export const CHAMPS = {
   inscriptions: { apprenant: 'fldEGYpvn5SnWJSaP', session: 'fldtHZop33C8Rj2MB', date: 'fldRW2qpWjWYhlh31', financement: 'fldIDdTMRCF7NnTDk', statut: 'fldEN3GdbO3dAiRaG' },
   presences: { apprenant: 'fld5Xxq9Auw9WYe1E', session: 'fldndaO4Bjg8rTulS', inscription: 'fld9ykGR2qHCQOOvP', date: 'fldMJzp6Glvqiw9Nt', matin: 'fldyds0cPXhygrTFr', apresMidi: 'fldEVaWUzNnriqki0', observations: 'fldkmDGX89Ie1luE6' },
   evaluations: { apprenant: 'fld2o8eHsyrBTAJ0r', session: 'fld3Gm7768WQ0fLUC', type: 'fldtAu7sWSrqS7BAh', date: 'fldCaPWDs5Nr28pbL', score: 'fldyzNA1us94QjSAL', max: 'fldqhHjVyykc5cSeO', commentaires: 'fldZcPgiFoAQQJHrV' },
+  documents: { ref: 'fldFfYg5S7zrqgROf', titre: 'fldFCGhX6WU0PWlsm', version: 'fldqQiP8xnhi84YJ0', statut: 'fldMOFv8zq7OW4BW1', pdf: 'fldwfKLcTUuRswIDh' },
+  alertes: { titre: 'fldrow94W4VW60i73', type: 'fld3V17sT2UkW4wpR', priorite: 'fldnXXHix1UHmclR9', statut: 'fldmrPIywnzH7CErH', date: 'fldkbMCPhWvOXdJoU', description: 'fldp5P1oHa2qmDsjX' },
   preuves: { action: 'fldCIPLhzXU6kfBvj', horodatage: 'fldeLqcuZ2jyeeqEa', section: 'fldO4XG6FVpUGMG9m', type: 'fldmGwcYU9uMCm6AF', detail: 'fldNzPetAKf3QSpZq', element: 'fldB9afb31zLorfx0', volet: 'fldDq6aryHlWcWhyQ' },
 }
 // Valeurs exactes des listes déroulantes de la base (relevées le 2026-12-06) : aucune option n'est créée.
@@ -49,7 +53,14 @@ export function compterAppelAirtable() {
   const etat = c.mois === mois ? c : { mois, n: 0 }
   if (etat.n >= Number(E.AIRTABLE_QUOTA_MOIS || 900)) throw Object.assign(new Error('Réserve mensuelle d’appels Airtable atteinte (plan gratuit : 1 000). Envoi suspendu jusqu’au mois prochain.'), { code: 429 })
   etat.n++
+  const jour = new Date().toISOString().slice(0, 10)
+  etat.parJour = { ...(etat.parJour || {}), [jour]: ((etat.parJour || {})[jour] || 0) + 1 }
   regler('appelsAirtable', etat)
+  // Paliers : une notification à 70 %, 90 % et 100 % de la réserve (une seule fois par palier et par mois).
+  const garde = Number(E.AIRTABLE_QUOTA_MOIS || 900)
+  for (const p of [0.7, 0.9, 1]) {
+    if (etat.n === Math.ceil(garde * p)) tracer('airtable.quota', { n: etat.n, garde })
+  }
   return etat.n
 }
 
@@ -214,4 +225,64 @@ function completer(o) {
   // Le lien vers l'inscription est ajouté ici (hors empreinte) : sa création ne provoque pas de renvoi des présences.
   const ins = o.inscriptionCle && lien(o.inscriptionCle)?.rec
   return { ...o, champs: { ...o.champs, [champ]: [rec], ...(ins ? { [CHAMPS.presences.inscription]: [ins] } : {}) } }
+}
+
+/* ---------- Documents officiels à valider (DOC-14, DOC-25…) : 1 appel, mis en cache 6 h ---------- */
+export const STATUT_A_VALIDER = 'À valider par le dirigeant'
+export async function documentsOfficiels({ forcer = false } = {}) {
+  const cache = reglage('documentsOfficielsCache', { liste: [], date: null })
+  if (!forcer && cache.date && Date.now() - Date.parse(cache.date) < 6 * 3600000) return cache
+  jeton()
+  compterAppelAirtable()
+  const C = CHAMPS.documents
+  const q = new URLSearchParams([['returnFieldsByFieldId', 'true'], ['pageSize', '100'], ...Object.values(C).map((f) => ['fields[]', f])])
+  const r = await fetch(`${E.AIRTABLE_API || 'https://api.airtable.com'}/v0/${BASE()}/${TABLES.documents}?${q}`, { headers: { Authorization: `Bearer ${jeton()}` }, signal: AbortSignal.timeout(20000) })
+  if (!r.ok) throw Object.assign(new Error(`Airtable a refusé la lecture (HTTP ${r.status}).`), { code: 502 })
+  const j = await r.json()
+  const nom = (v) => (typeof v === 'object' && v ? v.name : v)
+  const liste = j.records.filter((x) => nom(x.fields[C.statut]) === STATUT_A_VALIDER).map((x) => ({ rec: x.id, ref: x.fields[C.ref] || '', titre: x.fields[C.titre] || '', version: x.fields[C.version] || '', pdf: /^https:\/\/drive\.google\.com\//.test(x.fields[C.pdf] || '') ? x.fields[C.pdf] : null }))
+  const out = { liste, date: new Date().toISOString() }
+  regler('documentsOfficielsCache', out)
+  return out
+}
+/** Passe un document officiel « En vigueur » dans Airtable — sur clic du dirigeant, après signature. */
+export async function validerDocumentOfficiel(rec) {
+  if (!REC.test(rec)) throw Object.assign(new Error('Référence Airtable invalide.'), { code: 400 })
+  const cache = reglage('documentsOfficielsCache', { liste: [] })
+  const doc = cache.liste.find((x) => x.rec === rec)
+  if (!doc) throw Object.assign(new Error('Ce document n’est pas dans la liste « à valider ».'), { code: 404 })
+  await appeler('PATCH', TABLES.documents, { records: [{ id: rec, fields: { [CHAMPS.documents.statut]: 'En vigueur' } }] })
+  regler('documentsOfficielsCache', { ...cache, liste: cache.liste.filter((x) => x.rec !== rec) })
+  tracer('document.officiel.valide', { rec, ref: doc.ref, version: doc.version }, 'dirigeant')
+  return { ok: true, ref: doc.ref }
+}
+
+/* ---------- Recopie des alertes vers ALERTES & TÂCHES : sur clic, sans doublon, sans nom de personne ---------- */
+const PRIORITE = { critique: '🔴 Critique', important: '🟠 Haute', info: '🔵 Basse' }
+const TYPES_ALERTE = ['Document manquant', 'Paiement impayé', 'Convention expirée', 'Session à confirmer', 'Qualiopi', 'RGPD', 'Suivi apprenant', 'Autre', 'Email à valider', 'Conformité']
+export function apercuAlertes(liste) {
+  const deja = reglage('alertesAirtable', {})
+  const actuelles = new Set(liste.map((a) => a.cle))
+  return { creer: liste.filter((a) => a.gravite !== 'info' && !deja[a.cle]), resoudre: Object.entries(deja).filter(([cle]) => !actuelles.has(cle)).map(([cle, rec]) => ({ cle, rec })) }
+}
+export async function recopierAlertes(liste) {
+  jeton()
+  const { creer, resoudre } = apercuAlertes(liste)
+  const deja = reglage('alertesAirtable', {})
+  const C = CHAMPS.alertes
+  const auj = new Date().toISOString().slice(0, 10)
+  for (let i = 0; i < creer.length; i += 10) {
+    const t = creer.slice(i, i + 10)
+    const j = await appeler('POST', TABLES.alertes, { records: t.map((a) => ({ fields: { [C.titre]: ('[YEBA Center] ' + (a.exportable === false ? a.titre.split(' : ')[0] : a.titre)).slice(0, 250), [C.type]: TYPES_ALERTE.includes(a.type) ? a.type : 'Autre', [C.priorite]: PRIORITE[a.gravite], [C.statut]: 'Ouverte', [C.date]: auj, [C.description]: a.exportable === false ? 'Détail dans YEBA Center (données personnelles non recopiées).' : a.detail } })) })
+    j.records.forEach((r, k) => (deja[t[k].cle] = r.id))
+    regler('alertesAirtable', deja)
+  }
+  for (let i = 0; i < resoudre.length; i += 10) {
+    const t = resoudre.slice(i, i + 10)
+    await appeler('PATCH', TABLES.alertes, { records: t.map((x) => ({ id: x.rec, fields: { [C.statut]: 'Résolue' } })) })
+    for (const x of t) delete deja[x.cle]
+    regler('alertesAirtable', deja)
+  }
+  tracer('airtable.alertes', { creees: creer.length, resolues: resoudre.length }, 'dirigeant')
+  return { creees: creer.length, resolues: resoudre.length }
 }

@@ -188,7 +188,7 @@ function blocSignatures(f, o, signature, libelleClient) {
   const org = signature?.organisme
   const cli = signature?.signe
   return `<div class="deux">
-<div class="signature"><b>Pour l’organisme de formation</b><br>${h(o.representant || '')}<br>${org ? `Signé électroniquement le ${h(new Date(org.date).toLocaleString('fr-FR', { timeZone: 'Indian/Reunion' }))} (heure de La Réunion), après authentification à deux facteurs.` : '<br>Date et signature :<br><br><br>'}</div>
+<div class="signature"><b>Pour l’organisme de formation</b><br>${h(o.representant || '')}<br>${org ? `Signé électroniquement le ${h(new Date(org.date).toLocaleString('fr-FR', { timeZone: 'Indian/Reunion' }))} (heure de La Réunion), après authentification à deux facteurs.${org.images ? `<br>${org.images}` : ''}` : '<br>Date et signature :<br><br><br>'}</div>
 <div class="signature"><b>${h(libelleClient)}</b><br>${cli ? `Signé électroniquement par <b>${h(cli.nom)}</b> le ${h(new Date(cli.date).toLocaleString('fr-FR', { timeZone: 'Indian/Reunion' }))} (heure de La Réunion).${cli.trace ? `<br><img alt="Signature manuscrite de ${h(cli.nom)}" src="${cli.trace}" style="max-height:80px">` : ''}` : '<br>Date, signature (et cachet pour une entreprise) :<br><br><br>'}</div></div>`
 }
 

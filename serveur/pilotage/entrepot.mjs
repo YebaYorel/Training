@@ -51,6 +51,7 @@ export function sauvegarder(dossier = process.env.PILOTAGE_SAUVEGARDES || 'donne
   const anciennes = readdirSync(dossier).filter((f) => /^pilotage-.*\.sqlite$/.test(f)).sort()
   for (const f of anciennes.slice(0, Math.max(0, anciennes.length - garder))) rmSync(join(dossier, f))
   tracer('sauvegarde', { fichier: nom })
+  regler('derniereSauvegarde', new Date().toISOString())
   return chemin
 }
 
@@ -124,8 +125,18 @@ export function tracer(action, detail = {}, acteur = 'moteur') {
   const l = { date: maintenant(), acteur, action, detail: JSON.stringify(detail), precedent: dernier?.empreinte || '0'.repeat(64) }
   l.empreinte = empreinte(l)
   base.prepare('INSERT INTO journal (date, acteur, action, detail, precedent, empreinte) VALUES (?, ?, ?, ?, ?, ?)').run(l.date, l.acteur, l.action, l.detail, l.precedent, l.empreinte)
+  for (const fn of ecouteurs) {
+    try {
+      fn({ ...l, detail })
+    } catch (e) {
+      console.error('[pilotage] écouteur du journal :', e.message)
+    }
+  }
   return l
 }
+// Écouteurs du journal (notifications en temps réel) : une erreur d'écouteur n'empêche jamais la trace.
+const ecouteurs = new Set()
+export const surTrace = (fn) => (ecouteurs.add(fn), () => ecouteurs.delete(fn))
 
 export function lireJournal(limite = 200) {
   return ouvrir()
