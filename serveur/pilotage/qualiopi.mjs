@@ -63,6 +63,7 @@ export const PIECES = [
   { cle: 'eval_entreprise', libelle: 'Appréciation de l’entreprise commanditaire recueillie', ref: 'fin', decalage: 30, si: (f) => !sousTraitance(f) && ['entreprise', 'opco'].includes(f.financement), rnq: [30], base: 'RNQ indicateur 30 (appréciations des entreprises)', bloquant: false },
   { cle: 'eval_financeur', libelle: 'Appréciation du financeur recueillie', ref: 'fin', decalage: 45, si: (f) => !sousTraitance(f) && ['opco', 'france-travail', 'region'].includes(f.financement), rnq: [30], base: 'RNQ indicateur 30 (appréciations des financeurs)', bloquant: false },
   { cle: 'eval_froid', libelle: 'Évaluation à froid (J+30)', ref: 'fin', decalage: 30, rnq: [11, 30], base: 'RNQ indicateurs 11 et 30 ; charte qualité YEBA-DOC-10', bloquant: false },
+  { cle: 'eval_contenus_apprentis', libelle: 'Apprentis : évaluation des contenus et des enseignements (distincte de la satisfaction), résultats partagés avec l’équipe pédagogique', ref: 'fin', decalage: 7, si: (f) => f.type === 'apprentissage' && !sousTraitance(f), rnq: [33], base: 'RNQ indicateur 33 (décret n° 2026-728 du 1er août 2026, en vigueur le 1er novembre 2026) ; en sous-traitance, l’obligation est celle du CFA donneur d’ordre', bloquant: false },
   { cle: 'coaching_qualification', libelle: 'Coaching : objectif professionnel, programme et évaluation formalisés', ref: 'debut', decalage: -14, si: (f) => f.type === 'coaching', base: 'Art. L.6313-1 c. trav. (définition de l’action de formation)', bloquant: true },
 ]
 

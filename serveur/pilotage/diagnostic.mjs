@@ -1,7 +1,8 @@
 // Diagnostic « organisme de formation à part entière » : chaque question qu'un contrôleur, un auditeur Qualiopi,
 // un OPCO ou un client poserait est transformée en vérification, puis en action (tâche) si elle n'est pas remplie.
 // Une vérification est automatique quand le Pilotage connaît la réponse ; sinon c'est toi qui la coches.
-// Sources : code du travail et code de la consommation (Légifrance, vérifiés le 5 déc. 2026 via JusticeLibre),
+// Sources : code du travail et code de la consommation (Légifrance, vérifiés les 5 et 6 déc. 2026 via JusticeLibre),
+// référentiel national qualité à 33 indicateurs (décret n° 2026-728 du 1er août 2026, en vigueur le 1er novembre 2026),
 // RGPD, règlement IA (UE 2024/1689), service-public.gouv.fr. « Bonne pratique » quand rien ne l'impose.
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -19,6 +20,7 @@ export function verifications() {
   const formations = lister('formation', (f) => f.statut !== 'annulee')
   const particuliers = formations.some((f) => f.financement === 'particulier')
   const certifiantes = formations.some((f) => f.type === 'certifiante')
+  const apprentissageEnPropre = formations.some((f) => f.type === 'apprentissage' && f.financement !== 'donneur-ordre')
   const sousTraitances = formations.filter((f) => f.type === 'sous-traitance' || f.financement === 'donneur-ordre')
   const annee = Number(aujourdhui().slice(0, 4))
   const auto = (cond) => (cond ? 'ok' : 'a_faire')
@@ -34,6 +36,9 @@ export function verifications() {
     { cle: 'handicap', theme: 'Certification', titre: 'Référent handicap désigné et joignable', pourquoi: 'Indiqué dans chaque convocation et livret ; demandes d’aménagement tracées.', base: 'RNQ ind. 26', statut: auto(rempli(o.referentHandicap)), module: 'reglages' },
     { cle: 'reclamations', theme: 'Certification', titre: 'Réclamations traitées (aucune ouverte depuis plus de 30 jours)', pourquoi: 'L’auditeur demande la preuve du recueil, du traitement et des suites données.', base: 'RNQ ind. 31', statut: auto(q.reclamationsOuvertes === 0), detail: `${q.reclamationsOuvertes} réclamation(s) ouverte(s)`, module: 'qualite' },
     { cle: 'amelioration', theme: 'Certification', titre: 'Plan d’amélioration à jour (aucune action en retard)', pourquoi: 'Les appréciations et réclamations doivent déboucher sur des actions mesurées.', base: 'RNQ ind. 32', statut: auto(q.actionsEnRetard === 0), detail: `${q.actionsEnRetard} action(s) en retard`, module: 'qualite' },
+    { cle: 'violences', theme: 'Certification', titre: 'Prévention et traitement des violences, violences sexistes et sexuelles, harcèlement et discriminations : procédure écrite, contact identifié, stagiaires informés', pourquoi: 'Nouveau contenu de l’indicateur 12 depuis le 1er novembre 2026 : l’auditeur demandera la procédure et la preuve que les stagiaires la connaissent (livret, règlement intérieur).', base: 'RNQ ind. 12 (décret n° 2026-728 du 1er août 2026)', manuel: true, module: 'qualite' },
+    { cle: 'analyse_risques', theme: 'Certification', titre: 'Analyse des risques sur la qualité des formations délivrées, revue au moins une fois par an', pourquoi: 'L’indicateur 32 demande désormais, en plus du plan d’amélioration, une analyse des risques (formateur absent, salle inaccessible, panne, financement refusé…) et ses parades.', base: 'RNQ ind. 32 (décret n° 2026-728 du 1er août 2026)', manuel: true, module: 'qualite' },
+    { cle: 'apprentis_contenus', theme: 'Certification', titre: 'Apprentissage : évaluation des contenus et des enseignements par les apprentis, distincte de la satisfaction', pourquoi: 'Indicateur 33, créé au 1er novembre 2026, propre aux actions par apprentissage. En sous-traitance pour un CFA, c’est le CFA qui en répond.', base: 'RNQ ind. 33 (décret n° 2026-728 du 1er août 2026)', statut: apprentissageEnPropre ? 'a_faire' : 'non_concerne', module: 'formations' },
     { cle: 'veille', theme: 'Certification', titre: 'Veille tenue sur les 6 derniers mois (légale, métiers, pédagogique et technologique)', pourquoi: 'Trois indicateurs portent sur la veille et son exploitation.', base: 'RNQ ind. 23, 24 et 25', statut: auto(['legale', 'metiers', 'pedagogique'].every((c) => ilYa(q.veille[c], 183)) && ilYa(q.veille.technologique, 183)), detail: Object.entries(q.veille).map(([k, v]) => `${k} : ${v || 'jamais'}`).join(' · '), module: 'qualite' },
     { cle: 'appreciations', theme: 'Certification', titre: 'Appréciations recueillies auprès des entreprises et des financeurs, pas seulement des stagiaires', pourquoi: 'Le Pilotage propose désormais les questionnaires « entreprise » et « financeur ».', base: 'RNQ ind. 30', statut: auto(lister('questionnaire', (x) => ['entreprise', 'financeur'].includes(x.type)).length > 0), module: 'formations' },
     { cle: 'mediateur', theme: 'Contrats', titre: 'Médiateur de la consommation désigné (formations payées par des particuliers)', pourquoi: 'Un particulier doit pouvoir recourir gratuitement à un médiateur ; son nom figure au contrat.', base: 'Art. L.612-1 c. consommation', statut: particuliers ? auto(rempli(o.mediateur)) : rempli(o.mediateur) ? 'ok' : 'non_concerne', module: 'reglages' },

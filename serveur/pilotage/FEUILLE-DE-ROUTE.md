@@ -71,7 +71,13 @@ et l'appel à copier. Chaque agent produit une **proposition** ; aucun n'envoie.
 
 ## À vérifier avant de construire
 
-- Une source évoque un passage à 33 indicateurs Qualiopi au 1er novembre 2026 : non confirmé.
-- Modèle exact du certificat de réalisation : arrêté du 21 décembre 2018 ; modèle propre à chaque OPCO.
-- Durées incohérentes au catalogue : FOR-0011 (titre « 3 jours », fiche 2 jours / 14 h), FOR-0014 et
-  FOR-0015 (fiche 14 h, programme 16 h).
+- **Confirmé le 6 décembre 2026** : le référentiel compte 33 indicateurs depuis le 1er novembre 2026 (décret
+  n° 2026-728 du 1er août 2026, annexe du code du travail ; arrêté du 28 octobre 2026 pour l'audit). Le diagnostic
+  contrôle désormais les indicateurs 12 (violences, VSS, harcèlement, discriminations), 32 (analyse des risques) et
+  33 (apprentissage). Source : Légifrance via JusticeLibre.
+- Certificat de réalisation : modèle de l'arrêté du 21 décembre 2018, décliné par chaque OPCO à ses couleurs. Piste
+  retenue : importer le modèle officiel de chaque OPCO (PDF à remplir) plutôt que le redessiner. Liste des OPCO à
+  donner par Aurélien.
+- Durées incohérentes au catalogue, en attente de la réponse d'Aurélien :
+  FOR-0011 « IA générative au travail » (titre « 3 jours », fiche 2 jours / 14 h, déroulé 15 h) ;
+  FOR-0014 « Séminaire dirigeants IA » et FOR-0015 « IA souveraine » (fiche 14 h, déroulé 14 h 30, programme 16 h).
