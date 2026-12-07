@@ -64,6 +64,9 @@ Bloom) → `yeba-bruner` (spirale, enactif-iconique-symbolique, étayage) →
 `yeba-deroule-pedagogique` (progression, déroulé minute par minute) →
 `yeba-vulgarisation` → `yeba-powerpoint` + `yeba-charte` → ressource PDF, grille
 critériée, évaluation de 10 questions → `yeba-donnees-formation` (bilan, Qualiopi).
+**Raccourci « pack complet en une demande »** : skill `yeba-formation-express` (agent `yeba-createur-formation`) —
+une seule question groupée (YEBA ou sous-traitance ? horaires ? public ? logiciels ?), puis tous les livrables.
+Diapositive finale de présentation d'Aurélien + remerciements **toujours**, avec ou sans logo.
 Horaires, jours et pauses : toujours ceux donnés par Aurélien, jamais supposés.
 
 ## Sécurité — règles permanentes
