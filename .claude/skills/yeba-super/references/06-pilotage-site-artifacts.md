@@ -17,9 +17,15 @@
 | Storyboard YEBA Saison 1 | https://claude.ai/artifact/Rag2uDedxgk4mrXJaLjtFm | vidéo |
 | Construire ses formulaires | https://claude.ai/artifact/Rh944XzKTLGJ4risw231zW | tutoriel |
 
-« YEBA center » : aucun artifact, projet Lovable, projet Vercel ni fichier ne
-porte ce nom (recherche du 2026-12-10). Les candidats sont le **Centre
-névralgique** et le **Pilotage**. Confirmer avec Aurélien.
+« YEBA center » : nouveau nom voulu par Aurélien pour **YEBA Studio / Espace
+YEBA** (une seule application, `site/espace/`, deux modes : « Espace YEBA ·
+Pilotage interne » sur son poste avec `npm run espace`, « YEBA Studio » pour
+les clients). Le changement de nom **n'est appliqué nulle part** au
+2026-12-10 : code, artifact et site disent encore « YEBA Studio ». Les 5 noms
+proposés plus tôt sont introuvables (autre conversation, hors de portée).
+L'artifact YEBA Studio date du 07/10/2026 ; le code a encore changé le
+09/11/2026 : l'artifact est en retard. Ne renommer qu'avec l'accord
+d'Aurélien.
 
 ### Centre névralgique : points à corriger si on le republie
 - Il charge **Google Fonts** : contraire à la charte (RGPD, IP transmise à Google).
