@@ -75,7 +75,7 @@ npm run espace:apercu   # fichier HTML autonome de démonstration (données fict
 ## Où modifier quoi
 - **Formations** : dans Airtable, puis `npm run sync`. **Accroches et mots-clés** : `site/src/data.js`.
 - **Textes des sections** : `site/src/App.jsx`.
-- **Couleurs, tailles** : `site/src/styles.css` (charte : bleu #1B3A6B, or #C9A84C — jamais d'or en texte sur blanc).
+- **Couleurs, tailles** : `site/src/styles.css` (charte : bleu #1B3A6B, or #C9AB4C — jamais d'or en texte sur blanc).
 - **Pages légales** : `site/mentions-legales.html`, `site/confidentialite.html` — les zones jaunes « [À …] » sont à compléter **avant** la mise en ligne.
 
 ## Choix RGPD / accessibilité

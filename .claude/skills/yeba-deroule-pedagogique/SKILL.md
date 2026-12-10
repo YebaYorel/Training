@@ -1,6 +1,6 @@
 ---
 name: yeba-deroule-pedagogique
-description: Progression et déroulé pédagogique minute par minute pour une formation YEBA (intra, inter, CFA) — séquences, timing réel avec pauses et horaires fournis par Aurélien, méthodes pédagogiques, activités formateur/apprenant, supports, évaluations, rythme d'attention, plan B. Utiliser pour « déroulé », « progression », « scénario pédagogique », « conducteur », « plan de séance », « séquençage ».
+description: (ANCIEN — remplacé par le super-skill yeba-super, à utiliser en priorité) Progression et déroulé pédagogique minute par minute pour une formation YEBA (intra, inter, CFA) — séquences, timing réel avec pauses et horaires fournis par Aurélien, méthodes pédagogiques, activités formateur/apprenant, supports, évaluations, rythme d'attention, plan B. Utiliser pour « déroulé », « progression », « scénario pédagogique », « conducteur », « plan de séance », « séquençage ».
 ---
 
 # Progression et déroulé pédagogique YEBA

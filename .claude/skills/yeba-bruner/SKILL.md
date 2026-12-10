@@ -1,6 +1,6 @@
 ---
 name: yeba-bruner
-description: Processus brunérien appliqué aux formations YEBA — curriculum en spirale, trois modes de représentation (enactif → iconique → symbolique), étayage et ses 6 fonctions, apprentissage par la découverte. Utiliser pour construire une progression pédagogique, ordonner des notions complexes, rendre un sujet technique accessible, ou quand Aurélien parle de « Bruner », « spirale », « étayage », « progression ».
+description: (ANCIEN — remplacé par le super-skill yeba-super, à utiliser en priorité) Processus brunérien appliqué aux formations YEBA — curriculum en spirale, trois modes de représentation (enactif → iconique → symbolique), étayage et ses 6 fonctions, apprentissage par la découverte. Utiliser pour construire une progression pédagogique, ordonner des notions complexes, rendre un sujet technique accessible, ou quand Aurélien parle de « Bruner », « spirale », « étayage », « progression ».
 ---
 
 # Le processus brunérien — rendre le complexe apprenable

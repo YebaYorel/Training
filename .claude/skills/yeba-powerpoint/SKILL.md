@@ -1,6 +1,6 @@
 ---
 name: yeba-powerpoint
-description: Crée ou améliore un PowerPoint (.pptx) de formation ou de présentation d'entreprise pour YEBA FORMATIONS — ultramoderne, transitions Morph/Prisme/Vortex, et accessible à un public malvoyant ou en situation de handicap (gros caractères, mots-clés, fort contraste, aucun mot coupé, aucune ligne qui traverse le texte). Utiliser pour tout « PowerPoint », « diaporama », « slides », « présentation » ou « support de formation » demandé par Aurélien.
+description: (ANCIEN — remplacé par le super-skill yeba-super, à utiliser en priorité) Crée ou améliore un PowerPoint (.pptx) de formation ou de présentation d'entreprise pour YEBA FORMATIONS — ultramoderne, transitions Morph/Prisme/Vortex, et accessible à un public malvoyant ou en situation de handicap (gros caractères, mots-clés, fort contraste, aucun mot coupé, aucune ligne qui traverse le texte). Utiliser pour tout « PowerPoint », « diaporama », « slides », « présentation » ou « support de formation » demandé par Aurélien.
 ---
 
 # PowerPoint YEBA — moderne ET accessible

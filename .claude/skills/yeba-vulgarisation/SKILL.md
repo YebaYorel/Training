@@ -1,6 +1,6 @@
 ---
 name: yeba-vulgarisation
-description: Rendre un contenu très technique (IA, workflows, API, RGPD, IA Act, cybersécurité) limpide pour des salariés de TPE-PME réunionnaises, sans le dénaturer — technique de Feynman, analogies du quotidien local, trois niveaux de lecture, exemples saisissants et ludiques. Utiliser pour toute explication de notion complexe dans une formation, un support, un post ou une proposition commerciale.
+description: (ANCIEN — remplacé par le super-skill yeba-super, à utiliser en priorité) Rendre un contenu très technique (IA, workflows, API, RGPD, IA Act, cybersécurité) limpide pour des salariés de TPE-PME réunionnaises, sans le dénaturer — technique de Feynman, analogies du quotidien local, trois niveaux de lecture, exemples saisissants et ludiques. Utiliser pour toute explication de notion complexe dans une formation, un support, un post ou une proposition commerciale.
 ---
 
 # Vulgariser sans trahir

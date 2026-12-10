@@ -1,6 +1,6 @@
 ---
 name: yeba-bloom
-description: Taxonomie de Bloom révisée (Anderson & Krathwohl, 2001) appliquée aux formations YEBA — rédaction d'objectifs pédagogiques opérationnels, tableau de Bloom (6 niveaux × 4 types de connaissances), verbes d'action, questions d'évaluation par niveau, alignement objectif-activité-évaluation. Utiliser pour « objectifs », « tableau de Bloom », « taxonomie », « compétences visées », ou dès qu'une évaluation ou un programme est rédigé.
+description: (ANCIEN — remplacé par le super-skill yeba-super, à utiliser en priorité) Taxonomie de Bloom révisée (Anderson & Krathwohl, 2001) appliquée aux formations YEBA — rédaction d'objectifs pédagogiques opérationnels, tableau de Bloom (6 niveaux × 4 types de connaissances), verbes d'action, questions d'évaluation par niveau, alignement objectif-activité-évaluation. Utiliser pour « objectifs », « tableau de Bloom », « taxonomie », « compétences visées », ou dès qu'une évaluation ou un programme est rédigé.
 ---
 
 # Bloom révisé — objectifs et évaluations qui tiennent la route

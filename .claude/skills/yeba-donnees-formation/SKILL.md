@@ -1,6 +1,6 @@
 ---
 name: yeba-donnees-formation
-description: Extraction et traitement des données de formation YEBA — questionnaires de positionnement, évaluations, satisfaction à chaud et à froid (Kirkpatrick), émargements, exports Excel/Google Forms/PDF ; nettoyage, anonymisation, indicateurs Qualiopi (satisfaction, réussite, abandon, progression), tableaux de bord, stockage dans Baserow (UE). Utiliser pour « extraire les données », « analyser les évaluations », « résultats de formation », « bilan », « indicateurs », « taux de satisfaction ».
+description: (ANCIEN — remplacé par le super-skill yeba-super, à utiliser en priorité) Extraction et traitement des données de formation YEBA — questionnaires de positionnement, évaluations, satisfaction à chaud et à froid (Kirkpatrick), émargements, exports Excel/Google Forms/PDF ; nettoyage, anonymisation, indicateurs Qualiopi (satisfaction, réussite, abandon, progression), tableaux de bord, stockage dans Baserow (UE). Utiliser pour « extraire les données », « analyser les évaluations », « résultats de formation », « bilan », « indicateurs », « taux de satisfaction ».
 ---
 
 # Données de formation : extraire, traiter, prouver

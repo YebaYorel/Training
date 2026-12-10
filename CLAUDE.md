@@ -46,7 +46,7 @@ candidats) → vérifier l'**IA Act** (niveau de risque).
 
 ## Charte YEBA FORMATIONS — à appliquer à CHAQUE production
 
-Skill `yeba-charte` ; valeurs exactes dans `.claude/skills/yeba-powerpoint/charte.json`.
+Skill `yeba-super` (fiche 02) ; valeurs exactes dans `.claude/skills/yeba-super/assets/charte.json`.
 
 - Bleu `#1B3A6B` (dominante) · Or `#C9AB4C` (accents) · Noir `#121212` · Blanc `#FFFFFF`
 - Titres **Montserrat Bold** · Texte **Inter** · **Poiret One** décoratif seulement (≥ 54 pt, jamais en formation)
@@ -58,12 +58,12 @@ Skill `yeba-charte` ; valeurs exactes dans `.claude/skills/yeba-powerpoint/chart
 
 ## Formations — automatique, sans qu'Aurélien ait à le redemander
 
-Toute demande de formation, module, support, programme ou évaluation passe par
-`yeba-ingenierie-formation`, qui enchaîne : `yeba-bloom` (objectifs, tableau de
-Bloom) → `yeba-bruner` (spirale, enactif-iconique-symbolique, étayage) →
-`yeba-deroule-pedagogique` (progression, déroulé minute par minute) →
-`yeba-vulgarisation` → `yeba-powerpoint` + `yeba-charte` → ressource PDF, grille
-critériée, évaluation de 10 questions → `yeba-donnees-formation` (bilan, Qualiopi).
+Toute demande de formation, module, support, programme ou évaluation passe par le
+super-skill **`yeba-super`** (fiche `references/01-formation.md`), qui enchaîne :
+cadrage → objectifs (Bloom) → progression (Bruner : spirale, enactif-iconique-
+symbolique, étayage) → déroulé minute par minute → vulgarisation → PowerPoint
+accessible + charte (fiche 02) → ressource PDF, grille critériée, évaluation de
+10 questions → bilan et indicateurs Qualiopi.
 Horaires, jours et pauses : toujours ceux donnés par Aurélien, jamais supposés.
 
 ## Sécurité — règles permanentes
@@ -102,6 +102,14 @@ hébergés hors UE pour avoir les meilleurs. Claude continue malgré tout de
 **ne jamais y envoyer de données personnelles de clients ou de stagiaires**,
 et de signaler le transfert (RGPD, chapitre V) à chaque usage.
 
+## Super-skill `yeba-super` — point d'entrée unique (2026-12-10)
+
+`.claude/skills/yeba-super/` regroupe tout ce qui a été appris : formation,
+charte et PowerPoint, gouvernance RGPD / IA Act / Qualiopi / BPF, écosystème
+d'outils, carte Airtable, Pilotage / Espace / site / artifacts. Il remplace les
+8 skills `yeba-*` (conservés, marqués « ANCIEN », en attendant leur archivage
+validé par Aurélien). Tout nouvel apprentissage durable s'écrit dans sa fiche.
+
 ## Skills et plugins installés
 
 Inventaire complet, sources figées et refus motivés : `SKILLS.md`.
@@ -109,7 +117,7 @@ Inventaire complet, sources figées et refus motivés : `SKILLS.md`.
 - **Tester une idée de business** → skills `founder-*` (commencer par `founder-plan`
   ou `founder-board`), `llm-council` pour challenger une décision, `arena` si une
   réponse ne convient pas.
-- **PowerPoint** → toujours `yeba-powerpoint` (accessibilité + transitions), avec
+- **PowerPoint** → toujours `yeba-super` (fiche 02 : accessibilité + transitions), avec
   `anthropic-skills:pptx` pour la fabrication ; `frontend-slides` pour une version web animée.
 - Les sorties de travail (`founder/`, `instagram/`, `linkedin/`, `.arena/`, rapports
   du conseil, .pptx/.pdf) sont **ignorées par Git** : ce dépôt est **public**.

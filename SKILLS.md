@@ -49,7 +49,8 @@ les descriptions : un skill peut alors devoir être appelé **par son nom**.
 
 | Skill(s) | Source @ commit | Licence |
 |---|---|---|
-| `yeba-*` (charte, powerpoint, ingénierie, bloom, bruner, déroulé, données, vulgarisation) | créés pour YEBA | — |
+| **`yeba-super`** (super-skill unique, 6 fiches + scripts + charte) | créé pour YEBA le 2026-12-10 | — |
+| `yeba-*` (charte, powerpoint, ingénierie, bloom, bruner, déroulé, données, vulgarisation) | créés pour YEBA — **ANCIENS**, fusionnés dans `yeba-super`, archivage à valider | — |
 | `founder-*` (11) | Jakeschincariol/founder-skill @ `fd9385b` | MIT |
 | `arena` | Jakeschincariol/arena-skill @ `df07b8e` | MIT |
 | `ig-*` (13) | Jakeschincariol/instagram-agent-skill @ `d03c56b` | MIT |

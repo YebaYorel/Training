@@ -1,0 +1,118 @@
+# Fiche 06 — Pilotage, Espace YEBA / YEBA Studio, site et artifacts
+
+## 1. Les artifacts d'Aurélien (claude.ai, privés par défaut)
+
+| Artifact | Lien | Nature |
+|---|---|---|
+| **Pilotage YEBA FORMATIONS** | https://claude.ai/artifact/G5GzUwhVYpqS1uFmsjvGsF | **cockpit quotidien** (application) |
+| **Centre névralgique YEBA** | https://claude.ai/artifact/EQ84rRsYXDxgHynGGdNURr | document de conseil : architecture Data OS, RGPD, signature, n8n (09/2026) |
+| Audit YEBA décembre 2026 | https://claude.ai/artifact/MiKfATxCqrxshjZyBLw9in | audit |
+| Audit & Conformité YEBA | https://claude.ai/artifact/GFtL8j8nJG1vYmCfxArEP5 | conformité |
+| YEBA Studio | https://claude.ai/artifact/3Qd4mU1EqxBSXBLs9Gz6o2 | produit logiciel |
+| YEBA IA-Expertise | https://claude.ai/artifact/EBvWBuom7R8Zzg6yFnymVg | offre IA |
+| YEBA Formations 974 | https://claude.ai/artifact/BSiupPjiMfiYV4fAcJHC4a | présentation |
+| Maquette YEBA FORMATIONS | https://claude.ai/artifact/D2Qzd8fB53Hn3it2fhSuyK | maquette site |
+| YEBA FORMATIONS — Formation IA… | https://claude.ai/artifact/VBMgrBm3VBNBYWAkamW9N7 | formation |
+| Formanoo YEBA | https://claude.ai/artifact/QRfstdbFCgb9rdY2CmnqDX | — |
+| Storyboard YEBA Saison 1 | https://claude.ai/artifact/Rag2uDedxgk4mrXJaLjtFm | vidéo |
+| Construire ses formulaires | https://claude.ai/artifact/Rh944XzKTLGJ4risw231zW | tutoriel |
+
+« YEBA center » : aucun artifact, projet Lovable, projet Vercel ni fichier ne
+porte ce nom (recherche du 2026-12-10). Les candidats sont le **Centre
+névralgique** et le **Pilotage**. Confirmer avec Aurélien.
+
+### Centre névralgique : points à corriger si on le republie
+- Il charge **Google Fonts** : contraire à la charte (RGPD, IP transmise à Google).
+- Ses couleurs (vert `#0C6B5B`, ocre) ne sont pas celles de la charte YEBA.
+- Plusieurs numéros d'indicateurs Qualiopi sont faux : l'émargement relève de
+  l'ind. **11** (pas 4), la convention et le livret de l'ind. **9** (pas 3), la
+  satisfaction de l'ind. **30** (pas 7 ou 9).
+- Le passage sur « Type de handicap / RQTH » est périmé : la base est déjà
+  corrigée.
+
+## 2. Pilotage YEBA FORMATIONS : ce qu'il contient
+
+Application d'un seul fichier HTML : 10 571 lignes, polices et logo intégrés en
+base64.
+
+- **Navigation (7 rubriques)** : Aujourd'hui · Formations · Clients · Finances ·
+  Conformité · Copilote · Réglages, plus une sous-navigation, une palette
+  **Ctrl K** (« Rechercher et agir ») et un bouton de thème clair / sombre.
+- **Données** : un « coffre » local (identité, charte, formations, actions,
+  écritures, partenaires, relances, trésorerie, Qualiopi, réclamations,
+  améliorations, veille, risques) **et** Airtable par le MCP (sessions,
+  clients, DEVIS & FACTURES). Les deux sources coexistent : par exemple, les
+  heures se calculent soit depuis le coffre, soit depuis Airtable.
+- **Fonctions repérées** : documents d'une action générés automatiquement
+  (besoin J-21, programme, convention, convocation J-7, émargement, évaluation,
+  satisfaction à chaud, attestation, certificat de réalisation, facture,
+  questionnaire à froid J+90, bilan, tripartite, évaluation des enseignements) ;
+  décorticage de référentiels (REAC, RE/RC, France Compétences) ; suivi réel des
+  séances avec recalage du planning ; rapprochement bancaire par canal (OPCO,
+  CPF, France Travail, Région, Agefiph…) ; BPF (cadre C) ; « J'accepte une
+  mission » (calendrier, signature) ; réponse aux appels d'offres ; analyse de
+  contrat en rouge / orange / vert (PDF) ; devis et factures PDF ; Heures &
+  URSSAF ; « Facture à la voix » (dictée → brouillon Airtable, après
+  validation) ; Copilote (chat avec dictée).
+- **Accessibilité** : corps 1,15 rem, contraste respecté, focus visible, or
+  jamais en texte sur fond clair, `prefers-reduced-motion`.
+- **Bibliothèques** : pdf.js, ExcelJS, JSZip, docx, PptxGenJS, chargées depuis
+  jsDelivr avec contrôle d'intégrité (🌍, IP transmise).
+- La facture renvoie au skill `yeba-voice-facture`, **absent du dépôt** : à
+  recréer ou retirer la mention.
+
+### Propositions pour le rendre plus intuitif (à valider avant toute modification)
+
+| # | Constat | Proposition |
+|---|---|---|
+| P1 | **Trois cockpits** font le même travail (Pilotage, Espace YEBA local, interface Airtable « Cockpit YEBA ») | Un rôle chacun : **Pilotage = cockpit quotidien d'Aurélien** ; Espace / Studio = **produit vendu** aux autres OF ; interface Airtable = saisie rapide sur téléphone |
+| P2 | Deux sources de données (coffre + Airtable) : on ne sait pas où est la vraie valeur | **Airtable = source unique** des sessions, clients et factures. Le coffre ne garde que les secrets (signature, IBAN) et les brouillons hors ligne. Afficher un badge « source : Airtable / coffre » sur chaque chiffre |
+| P3 | « Aujourd'hui » doit dire quoi faire, pas seulement montrer | 3 blocs fixes : **① À faire maintenant** (alertes classées par échéance légale et par montant, un bouton d'action par alerte : « Générer la convocation ») · **② Cette semaine** (sessions) · **③ Argent à encaisser** |
+| P4 | Les modules ajoutés s'empilent en haut des pages (ex. « Facture à la voix » en tête de Finances) | Un seul bouton **« + Nouveau »** dans la barre : Formation · Mission · Devis · Facture (voix) · Émargement · Note |
+| P5 | 7 rubriques + sous-onglets cachés + Ctrl K que personne ne devine | Sous-onglets toujours visibles ; Ctrl K annoncé par une bulle au premier lancement ; fil d'Ariane « Formations › Session X › Documents » |
+| P6 | Fichier de 10 571 lignes, lourd à charger et à faire évoluer | Polices en sous-ensemble, chargement différé des modules lourds (appels d'offres, décorticage), ou découpage en artifact multi-fichiers |
+| P7 | Vocabulaire mêlé (actions, sessions, missions, réalisations) | Un glossaire unique aligné sur Airtable : **Session** (action YEBA), **Mission** (pour un donneur d'ordre), **Séance** (une demi-journée) |
+| P8 | Erreurs de connexion Airtable expliquées dans chaque module | Un voyant unique « Airtable : connecté / à reconnecter » dans la barre |
+| P9 | Pas d'état vide guidé | Pour chaque page vide : une phrase + un bouton (« Aucune session cette semaine → Créer une session ») |
+| P10 | Bibliothèques depuis jsDelivr | Les embarquer (souveraineté, fonctionnement hors ligne) |
+
+Ces propositions sont tirées de la **lecture du code**, pas d'un test en usage
+réel. Demander à Aurélien ses 3 irritants concrets avant de toucher à l'artifact.
+Toute republication passe par `edit_version` (petite modification) ou par une
+relecture complète (refonte).
+
+## 3. Espace YEBA / YEBA Studio (`site/espace/`, local)
+
+- Lancer : `npm run espace` (http://127.0.0.1:5180) · démo :
+  `npm run espace:apercu`.
+- Modules : tableau, données, parcours, BPF, coffre, modèles, carburant (IA),
+  licences, réglages. En mode interne : tableau, coffre, parcours, BPF.
+- 3 modes : **démo** (fictif) ; **local** (chiffré AES-256, PIN de 8 à 12
+  chiffres + clé de secours, essai de 14 jours, licences Ed25519) ; **interne**
+  (Airtable en lecture seule via un proxy local, jeton dans `.env`, jamais dans
+  le navigateur).
+- Sécurité : verrouillage après 15 min d'inactivité, un seul onglet, 5 essais
+  puis 30 s d'attente.
+- Le mode interne se trouve sous l'écran de verrouillage, par un lien discret
+  « Espace YEBA interne (Airtable) ». C'est peu intuitif : en faire un choix
+  visible au premier écran.
+- Studio : `npm run build:studio` (public, aperçu) ; `npm run build:client`
+  (complet, remis après paiement, jamais en ligne) ; `npm run licence`.
+
+## 4. Site yebaformations.re (`site/`)
+
+React 19 + Vite + Framer Motion, page d'accueil pré-rendue, une page par
+formation, `sitemap.xml`, `llms.txt` (GEO), données structurées.
+
+| Commande | Effet |
+|---|---|
+| `npm run sync` | catalogue + documents depuis Airtable (jeton `data.records:read`) |
+| `npm run build` | site final dans `dist/` |
+| `npm run verifier` | contrôle bloquant : mentions légales, contenu payant, secrets |
+| `npm run publier` | tout construire et contrôler ; déposer chez OVHcloud seulement si tout est vert |
+
+Règles : marque YEBA obligatoire sur les fiches publiées, **jamais de marque
+blanche** (FOR-0005, FOR-0007) ; un document interne n'est jamais publié ;
+polices auto-hébergées. Avant la mise en ligne : boîte
+`contact@yebaformations.re`, champs `[À …]` des pages légales, programmes à 7 h
+par jour dans Airtable.

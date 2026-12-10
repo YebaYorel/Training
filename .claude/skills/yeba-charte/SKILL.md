@@ -1,6 +1,6 @@
 ---
 name: yeba-charte
-description: Charte graphique officielle de YEBA FORMATIONS (bleu #1B3A6B, or #C9AB4C, noir #121212, blanc ; Montserrat Bold, Inter, Poiret One ; style « Cyber-Garage Premium »). À appliquer à TOUTE production visuelle pour YEBA — PowerPoint, PDF, documents Word, site web, visuels réseaux sociaux, e-mails, devis, propositions commerciales — sauf si Aurélien travaille pour un autre centre de formation.
+description: "(ANCIEN — remplacé par le super-skill yeba-super, à utiliser en priorité) Charte graphique officielle de YEBA FORMATIONS (bleu #1B3A6B, or #C9AB4C, noir #121212, blanc ; Montserrat Bold, Inter, Poiret One ; style « Cyber-Garage Premium »). À appliquer à TOUTE production visuelle pour YEBA — PowerPoint, PDF, documents Word, site web, visuels réseaux sociaux, e-mails, devis, propositions commerciales — sauf si Aurélien travaille pour un autre centre de formation."
 ---
 
 # Charte YEBA FORMATIONS

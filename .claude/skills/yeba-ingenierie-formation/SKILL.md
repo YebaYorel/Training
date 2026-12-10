@@ -1,6 +1,6 @@
 ---
 name: yeba-ingenierie-formation
-description: Chef d'orchestre de la conception d'une formation YEBA (intra, inter, CFA). À utiliser dès qu'Aurélien demande une formation, un module, un programme, un support, un « pack formation », un déroulé ou une progression. Enchaîne analyse du besoin → objectifs (Bloom) → progression (Bruner) → déroulé minute par minute → PowerPoint → ressource PDF → grille critériée → évaluation de 10 questions → indicateurs Qualiopi, avec vulgarisation et accessibilité handicap.
+description: (ANCIEN — remplacé par le super-skill yeba-super, à utiliser en priorité) Chef d'orchestre de la conception d'une formation YEBA (intra, inter, CFA). À utiliser dès qu'Aurélien demande une formation, un module, un programme, un support, un « pack formation », un déroulé ou une progression. Enchaîne analyse du besoin → objectifs (Bloom) → progression (Bruner) → déroulé minute par minute → PowerPoint → ressource PDF → grille critériée → évaluation de 10 questions → indicateurs Qualiopi, avec vulgarisation et accessibilité handicap.
 ---
 
 # Ingénierie de formation YEBA — de la demande au pack complet
