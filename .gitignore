@@ -48,3 +48,6 @@ livrables-prives/
 !site/public/**/*.pdf
 dist-client/
 dist-ssr/
+
+# Photos de logiciel prises sur données fictives (sorties de travail, dépôt public)
+photos-yeba-center/
