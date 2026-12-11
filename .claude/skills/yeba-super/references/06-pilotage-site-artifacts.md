@@ -17,15 +17,21 @@
 | Storyboard YEBA Saison 1 | https://claude.ai/artifact/Rag2uDedxgk4mrXJaLjtFm | vidéo |
 | Construire ses formulaires | https://claude.ai/artifact/Rh944XzKTLGJ4risw231zW | tutoriel |
 
-« YEBA center » : nouveau nom voulu par Aurélien pour **YEBA Studio / Espace
-YEBA** (une seule application, `site/espace/`, deux modes : « Espace YEBA ·
-Pilotage interne » sur son poste avec `npm run espace`, « YEBA Studio » pour
-les clients). Le changement de nom **n'est appliqué nulle part** au
-2026-12-10 : code, artifact et site disent encore « YEBA Studio ». Les 5 noms
-proposés plus tôt sont introuvables (autre conversation, hors de portée).
-L'artifact YEBA Studio date du 07/10/2026 ; le code a encore changé le
-09/11/2026 : l'artifact est en retard. Ne renommer qu'avec l'accord
-d'Aurélien.
+**« YEBA Center »** (corrigé le 2026-12-11) = la **plateforme Pilotage
+hébergée** : interface `site/pilotage/` + moteur `serveur/pilotage/` (Node 22,
+SQLite, 2FA, journal chaîné), sur la branche **`claude/trusting-hopper-65k7l4`**
+(pas encore fusionnée). Nom défini dans `site/pilotage/src/marque.js` ; visible
+des stagiaires et clients (signature, émargement, questionnaires), sauf en
+marque blanche. L'artifact « Pilotage YEBA FORMATIONS » reste le centre de
+contrôle privé d'Aurélien. **Ce n'est pas YEBA Studio** (`site/espace/`,
+logiciel vendu aux organismes) ; l'« Espace YEBA interne » a été abandonné.
+- Lancer : `npm ci`, `npm run build:pilotage`, `npm run pilotage` (secrets via
+  `npm run pilotage -- init`, hébergement UE obligatoire) ; tests :
+  `npm run test:pilotage` (23/23 le 2026-12-11).
+- Principe : le logiciel prépare, Aurélien décide ; tout envoi passe par
+  « À valider ».
+- Photos sur données fictives : script hors dépôt (base en mémoire, signature
+  simulée) ; ne jamais committer de photos avec de vraies personnes.
 
 ### Centre névralgique : points à corriger si on le republie
 - Il charge **Google Fonts** : contraire à la charte (RGPD, IP transmise à Google).
