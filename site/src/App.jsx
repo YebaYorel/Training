@@ -58,8 +58,12 @@ import { slugFormation } from './liens.js'
 // Plateforme visible (inscriptions inter, espace stagiaire), hébergée chez OVH. Lien affiché seulement si l'adresse
 // est fournie au build : VITE_PLATEFORME_URL=https://… npm run build
 const PLATEFORME_URL = import.meta.env.VITE_PLATEFORME_URL || ''
+// Lien direct vers YEBA Center (espace stagiaires, clients et direction). Adresse par défaut à créer chez OVH
+// (sous-domaine du site) ; remplaçable au build par VITE_PLATEFORME_URL.
+const CENTER_URL = (PLATEFORME_URL || 'https://center.yebaformations.re').replace(/\/$/, '') + '/'
 import Studio from './studio.jsx'
 import { useIntroTerminee } from './intro.jsx'
+import { Affiche, BandeAnnonce } from './vitrine.jsx'
 import DEROULES from './deroules.json'
 
 const EASE = [0.22, 1, 0.36, 1]
@@ -609,6 +613,7 @@ function Chiffres() {
 function Catalogue({ profil, onEffacerProfil }) {
   const [filtre, setFiltre] = useState('tout')
   const [ouverte, setOuverte] = useState(null)
+  const [bande, setBande] = useState(null)
   const profilActif = PROFILS.find((p) => p.id === profil)
   const selection = profilActif ? profilActif.refs.map((r) => FORMATIONS.find((f) => f.ref === r)).filter(Boolean) : null
   const modules = MODULES.filter((m) => filtre === 'tout' || m.id === filtre)
@@ -625,7 +630,7 @@ function Catalogue({ profil, onEffacerProfil }) {
             transition={{ duration: 0.45, ease: EASE, delay: k * 0.05 }}
             style={{ display: 'flex' }}
           >
-            <CarteFormation f={f} onOuvrir={() => setOuverte(f)} vedette={f.badge === 'Le socle'} />
+            <CarteFormation f={f} onOuvrir={() => setBande(f)} vedette={f.badge === 'Le socle'} cachee={bande?.ref === f.ref} />
           </motion.li>
         ))}
         {extra}
@@ -708,6 +713,9 @@ function Catalogue({ profil, onEffacerProfil }) {
           </p>
         </Reveal>
       </div>
+      <AnimatePresence>
+        {bande && <BandeAnnonce key={bande.ref} f={bande} onFermer={() => setBande(null)} onProgramme={() => { setOuverte(bande); setBande(null) }} />}
+      </AnimatePresence>
       <AnimatePresence>{ouverte && <FicheFormation f={ouverte} onFermer={() => setOuverte(null)} />}</AnimatePresence>
     </section>
   )
@@ -786,7 +794,7 @@ function Agenda() {
   )
 }
 
-function CarteFormation({ f, onOuvrir, vedette }) {
+function CarteFormation({ f, onOuvrir, vedette, cachee }) {
   const t = f.tarifs
   return (
     <motion.button
@@ -796,6 +804,14 @@ function CarteFormation({ f, onOuvrir, vedette }) {
       transition={{ type: 'spring', stiffness: 300, damping: 22 }}
       aria-haspopup="dialog"
     >
+      <div className="formation-affiche">
+        {!cachee && (
+          <motion.div layoutId={'affiche-' + f.ref} style={{ width: '100%', height: '100%' }} transition={{ duration: 0.75, ease: EASE }}>
+            <Affiche f={f} />
+          </motion.div>
+        )}
+        <span className="indice" aria-hidden="true">Voir la présentation</span>
+      </div>
       <motion.div className="formation-tete" layoutId={'tete-' + f.ref}>
         {f.badge && <span className="badge">{f.badge}</span>}
         <h3>{f.nom}</h3>
@@ -1751,6 +1767,7 @@ function Pied() {
           <a href="mentions-legales.html">Mentions légales</a>
           <a href="confidentialite.html">Politique de confidentialité</a>
           <a href="cgv-logiciels.html">CGV logiciels</a>
+          <a href={CENTER_URL} rel="nofollow">YEBA Center : espace stagiaires, clients et direction</a>
           <span>Site sans cookie ni traceur publicitaire.</span>
           <span>Vidéo d’ambiance et portrait réalisés avec l’aide de l’IA.</span>
         </nav>

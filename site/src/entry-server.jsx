@@ -17,3 +17,4 @@ export function render() {
 export { ENTREPRISE } from './data.js'
 export { slugFormation } from './liens.js'
 export { FORMATIONS, AGENDA } from './data.js'
+export { FAQ } from './data.js'

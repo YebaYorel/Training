@@ -1,9 +1,10 @@
 // Ouverture du site : le logo se dessine dans le noir, trait par trait, puis s'illumine et laisse place au site.
-// Une fois par onglet (sessionStorage), jamais si l'utilisateur demande moins d'animations ; un clic ou une touche l'abrège.
+// À CHAQUE ouverture du site (arrivée depuis Google, un lien, un favori, ou rechargement), demande d'Aurélien du 2026-12-11.
+// Pas rejouée quand on passe d'une page du site à une autre (même origine), ni si l'utilisateur demande moins
+// d'animations (accessibilité, RGAA 13.8). Un clic, une touche ou la molette l'abrège.
 // Décoratif : aria-hidden, le contenu du site est déjà dans la page derrière.
 import { useEffect, useState } from 'react'
 
-const CLE = 'yeba-intro-vue'
 const FIN = 3300 // ms : le site commence à apparaître (le héros démarre ici)
 const RETRAIT = 3900 // ms : l'intro quitte le DOM
 
@@ -19,10 +20,13 @@ function terminer() {
 function doitJouer() {
   try {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return false
-    if (sessionStorage.getItem(CLE)) return false
-    sessionStorage.setItem(CLE, '1')
+    // Navigation interne (page du site → autre page du site) : pas d'intro, sauf rechargement explicite
+    const nav = performance.getEntriesByType?.('navigation')?.[0]
+    const recharge = nav?.type === 'reload'
+    const interne = document.referrer && new URL(document.referrer).origin === location.origin
+    if (interne && !recharge) return false
   } catch {
-    /* stockage indisponible (navigation privée, aperçu) : on joue l'intro */
+    /* API indisponible : on joue l'intro */
   }
   return true
 }

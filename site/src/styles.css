@@ -1335,3 +1335,121 @@ html.intro-active, html.intro-active body { overflow: hidden; }
   .avis-bande li { scroll-snap-align: start; }
   .avis-commande { display: none; }
 }
+
+/* ---------- Vitrine : affiches animées et bande-annonce (2026-12-11) ---------- */
+.formation-affiche { position: relative; aspect-ratio: 5 / 3; overflow: hidden; background: #0a1426; }
+.affiche { display: block; width: 100%; height: 100%; }
+.formation-affiche .affiche { transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), filter 0.6s; }
+.formation:hover .formation-affiche .affiche,
+.formation:focus-visible .formation-affiche .affiche { transform: scale(1.07); filter: brightness(1.18) saturate(1.15); }
+.formation-affiche::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgba(201, 171, 76, 0.28) 48%, transparent 62%);
+  transform: translateX(-120%); transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.formation:hover .formation-affiche::after, .formation:focus-visible .formation-affiche::after { transform: translateX(120%); }
+.formation-affiche .indice {
+  position: absolute; left: 14px; bottom: 12px; padding: 5px 12px; border-radius: 999px;
+  background: rgba(10, 20, 38, 0.82); color: #fff; font-weight: 700; font-size: 0.9rem;
+  border: 1px solid rgba(201, 171, 76, 0.7); opacity: 0; transform: translateY(8px); transition: 0.35s;
+}
+.formation:hover .indice, .formation:focus-visible .indice { opacity: 1; transform: none; }
+
+/* Les éléments de l'affiche : immobiles par défaut, ils vivent au survol, au focus et en bande-annonce */
+.affiche .af-974 { font: 900 22px Montserrat, sans-serif; fill: #C9AB4C; fill-opacity: 0.35; letter-spacing: 2px; }
+.affiche .af-lettre { font: 800 34px Montserrat, sans-serif; fill: #fff; }
+.affiche .af-lettre.or { fill: #C9AB4C; }
+.affiche .af-legende { font: 700 16px Inter, sans-serif; fill: #C9AB4C; }
+.affiche [class^='af-'], .affiche [class*=' af-'] { animation-play-state: paused; animation-delay: calc(var(--i, 0) * -0.7s); }
+.formation:hover .affiche [class^='af-'], .formation:hover .affiche [class*=' af-'],
+.formation:focus-visible .affiche [class^='af-'], .formation:focus-visible .affiche [class*=' af-'],
+.affiche.joue [class^='af-'], .affiche.joue [class*=' af-'] { animation-play-state: running; }
+.af-point { animation: af-scintille 2.4s ease-in-out infinite; }
+.af-flux { stroke-dasharray: 10 10; animation: af-defile 1.2s linear infinite; }
+.af-pulse { animation: af-pulse 2.2s ease-in-out infinite; }
+.af-flotte { animation: af-flotte 3.2s ease-in-out infinite; }
+.af-tourne { animation: af-tourne 6s linear infinite; }
+.af-cligne { animation: af-cligne 1.8s ease-in-out infinite; }
+.af-onde { animation: af-onde 0.9s ease-in-out infinite alternate; }
+.af-bloc { animation: af-bloc 2.6s ease-in-out infinite; }
+.af-barre { animation: af-barre 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+.af-fleche { animation: af-fleche 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+.af-coupe { animation: af-defile 0.8s linear infinite; }
+.af-trace { stroke-dasharray: 260; animation: af-trace 2.8s ease-in-out infinite; }
+.af-noeud { animation: af-pulse 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.af-envol { animation: af-envol 4s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -1.33s); }
+@keyframes af-scintille { 50% { fill-opacity: 1; } }
+@keyframes af-defile { to { stroke-dashoffset: -40; } }
+@keyframes af-pulse { 50% { transform: scale(1.12); } }
+@keyframes af-flotte { 50% { transform: translateY(-9px); } }
+@keyframes af-tourne { to { transform: rotate(360deg); } }
+@keyframes af-cligne { 50% { opacity: 0.25; } }
+@keyframes af-onde { from { transform: scaleY(0.25); } to { transform: scaleY(1); } }
+@keyframes af-bloc { 0%, 100% { opacity: 0.35; } 40%, 70% { opacity: 1; } }
+@keyframes af-barre { 0% { transform: scaleY(0.15); } 45%, 100% { transform: scaleY(1); } }
+@keyframes af-fleche { 0% { opacity: 0; transform: translate(-40px, -30px); } 40%, 100% { opacity: 1; transform: none; } }
+@keyframes af-trace { 0% { stroke-dashoffset: 260; } 50%, 100% { stroke-dashoffset: 0; } }
+@keyframes af-envol {
+  0% { transform: translate(50px, 150px) scale(0.8); opacity: 0; }
+  15% { opacity: 1; }
+  50% { transform: translate(176px, 58px) scale(1); }
+  85% { opacity: 1; }
+  100% { transform: translate(300px, 96px) scale(0.8); opacity: 0; }
+}
+
+/* Bande-annonce plein écran */
+.ba-fond { position: fixed; inset: 0; z-index: 90; background: rgba(5, 10, 20, 0.72); display: grid; place-items: center; }
+.ba {
+  position: relative; width: 100vw; height: 100dvh; overflow: hidden; background: #0a1426; color: #fff;
+  display: grid; grid-template-rows: 1fr auto; outline: none;
+}
+.ba-image { position: absolute; inset: 0; }
+.ba-image .affiche { width: 100%; height: 100%; }
+.ba-voile { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5, 10, 20, 0.92) 0%, rgba(5, 10, 20, 0.7) 48%, rgba(5, 10, 20, 0.15) 100%); }
+.ba-scene { position: relative; z-index: 1; align-self: center; padding: clamp(24px, 6vw, 96px); max-width: 860px; }
+.ba-bloc h3 { font-family: var(--titre); color: var(--or); font-size: clamp(1.3rem, 2.4vw, 1.8rem); margin-bottom: 18px; }
+.ba-sur { color: var(--or); font-weight: 700; font-size: 1.05rem; margin-bottom: 10px; }
+.ba-titre h2 { font-family: var(--titre); font-size: clamp(2.2rem, 6vw, 4.4rem); line-height: 1.04; color: #fff; text-wrap: balance; }
+.ba-sous { font-size: clamp(1.1rem, 2vw, 1.45rem); color: #dfe6f2; margin-top: 16px; max-width: 40ch; }
+.ba-liste { list-style: none; padding: 0; display: grid; gap: 14px; }
+.ba-liste li { font-size: clamp(1.1rem, 2vw, 1.4rem); padding-left: 30px; position: relative; color: #fff; }
+.ba-liste li::before { content: ''; position: absolute; left: 0; top: 0.45em; width: 14px; height: 14px; border-radius: 50%; background: var(--or); box-shadow: 0 0 14px var(--or); }
+.ba-jours { list-style: none; padding: 0; display: grid; gap: 14px; }
+.ba-jours li { display: grid; gap: 4px; padding: 14px 18px; border-left: 4px solid var(--or); background: rgba(27, 58, 107, 0.55); border-radius: 0 12px 12px 0; }
+.ba-jour { color: var(--or); font-weight: 800; font-size: 0.95rem; }
+.ba-jours strong { font-size: clamp(1.1rem, 2vw, 1.35rem); }
+.ba-jours small { color: #dfe6f2; font-size: 1rem; }
+.ba-chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
+.ba-chiffres div { padding: 16px 18px; border-radius: 14px; background: rgba(27, 58, 107, 0.6); border: 1px solid rgba(201, 171, 76, 0.45); }
+.ba-chiffres dt { color: var(--or); font-weight: 700; }
+.ba-chiffres dd { margin: 4px 0 0; font-family: var(--titre); font-size: clamp(1.3rem, 2.4vw, 1.7rem); white-space: nowrap; }
+.ba-chiffres dd small { font-family: var(--texte, Inter, sans-serif); font-size: 0.9rem; color: #dfe6f2; }
+.ba-action { display: flex; flex-wrap: wrap; gap: 16px; }
+.ba-commandes { position: relative; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 16px clamp(16px, 4vw, 48px) calc(16px + env(safe-area-inset-bottom)); }
+.ba-rond {
+  flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  background: rgba(10, 20, 38, 0.85); color: #fff; border: 2px solid rgba(201, 171, 76, 0.8);
+}
+.ba-rond:hover { background: var(--or); color: var(--bleu-nuit); }
+.ba-rond:focus-visible { outline: 3px solid var(--or); outline-offset: 3px; }
+.ba-progres { flex: 1; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
+.ba-progres span { display: block; height: 100%; background: var(--or); transform-origin: left; }
+.ba-statique .ba-scene { overflow-y: auto; max-height: calc(100dvh - 90px); display: grid; gap: 30px; }
+@media (max-width: 700px) {
+  .ba-voile { background: linear-gradient(180deg, rgba(5, 10, 20, 0.55) 0%, rgba(5, 10, 20, 0.92) 55%); }
+  .ba-scene { align-self: end; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .affiche [class^='af-'], .affiche [class*=' af-'] { animation: none !important; }
+  .formation-affiche .affiche, .formation-affiche::after { transition: none; }
+}
+/* Bande-annonce : l'image occupe la droite (ordinateur) ou le haut (téléphone), le texte reste sur fond sombre */
+@media (min-width: 701px) {
+  .ba-image { left: 34%; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 22%); mask-image: linear-gradient(90deg, transparent 0, #000 22%); }
+  .ba-voile { background: linear-gradient(90deg, #0a1426 0%, rgba(10, 20, 38, 0.92) 38%, rgba(10, 20, 38, 0.1) 70%); }
+  .ba-scene { max-width: min(760px, 58vw); }
+}
+@media (max-width: 700px) {
+  .ba-image { bottom: 64%; -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent); mask-image: linear-gradient(180deg, #000 70%, transparent); }
+  .ba-voile { background: linear-gradient(180deg, transparent 0%, rgba(10, 20, 38, 0.6) 35%, #0a1426 52%); }
+}

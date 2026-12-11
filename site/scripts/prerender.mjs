@@ -13,7 +13,7 @@ const DIST = resolve(RACINE, 'dist')
 const SSR = resolve(RACINE, 'dist-ssr')
 const SITE = 'https://www.yebaformations.re'
 
-const { render, ENTREPRISE, FORMATIONS, slugFormation } = await import(pathToFileURL(resolve(SSR, 'entry-server.js')).href)
+const { render, ENTREPRISE, FORMATIONS, FAQ, slugFormation } = await import(pathToFileURL(resolve(SSR, 'entry-server.js')).href)
 const { pageFormation } = await import(pathToFileURL(resolve(ICI, 'pages-formations.mjs')).href)
 const CATALOGUE = JSON.parse(readFileSync(resolve(ICI, '../src/catalogue.json'), 'utf8'))
 const PROGRAMMES = JSON.parse(readFileSync(resolve(ICI, '../public/documents/index.json'), 'utf8'))
@@ -93,8 +93,23 @@ const donnees = {
     organisme,
     { '@type': 'WebSite', '@id': `${SITE}/#site`, url: `${SITE}/`, name: ENTREPRISE.nom, inLanguage: 'fr', publisher: { '@id': `${SITE}/#organisme` } },
     ...formations,
+    // Questions fréquentes : affichées sur la page (section #faq), donc éligibles aux résultats enrichis
+    {
+      '@type': 'FAQPage',
+      '@id': `${SITE}/#faq`,
+      mainEntity: FAQ.map(([q, r]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: r } })),
+    },
   ],
 }
+
+// Validation de propriété Google Search Console et Bing Webmaster Tools : jetons fournis au build (non secrets)
+const verifications = [
+  ['google-site-verification', process.env.GOOGLE_SITE_VERIFICATION],
+  ['msvalidate.01', process.env.BING_SITE_VERIFICATION],
+]
+  .filter(([, v]) => v && /^[\w-]{10,100}$/.test(v))
+  .map(([n, v]) => `<meta name="${n}" content="${v}" />`)
+  .join('\n    ')
 
 // ---------- 2. Pré-rendu ----------
 let html = readFileSync(resolve(DIST, 'index.html'), 'utf8')
@@ -102,7 +117,7 @@ if (!html.includes('<div id="racine"></div>')) throw new Error('index.html : <di
 const contenu = render()
 html = html
   .replace('<div id="racine"></div>', `<div id="racine">${contenu}</div>`)
-  .replace('<!--donnees-structurees-->', `<script type="application/ld+json">${jsonSur(donnees)}</script>`)
+  .replace('<!--donnees-structurees-->', `<script type="application/ld+json">${jsonSur(donnees)}</script>${verifications ? '\n    ' + verifications : ''}`)
 writeFileSync(resolve(DIST, 'index.html'), html)
 
 // ---------- 2 bis. Une page par formation ----------
