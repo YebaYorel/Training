@@ -50,6 +50,7 @@ before(async () => {
   base = `http://127.0.0.1:${serveur.address().port}`
   process.env.PILOTAGE_URL = base
 })
+
 after(() => {
   serveur?.closeAllConnections?.()
   serveur?.close()
@@ -625,6 +626,23 @@ test('revue trimestrielle en un clic (ind. 32) et veille réglementaire (ind. 23
   assert.equal(acc.statut, 200, JSON.stringify(acc.corps))
   assert.equal(db.lister('registre', (r) => r.nature === 'veille').length, regAvant + 1)
   assert.equal((await appel(`/api/pilotage/veille/${pv.id}/ecarter`, { methode: 'POST', corps: { motif: 'x' } })).statut, 409, 'déjà traitée')
+})
+
+test('avis saisis à la main : publiés sur le site seulement avec consentement, signés « Prénom I. »', async () => {
+  const sans = await appel('/api/pilotage/avis', { methode: 'POST', corps: { texte: 'Formation claire et très utile pour mon équipe.', auteur: 'Marie Payet', source: 'oral', publie: true } })
+  assert.equal(sans.statut, 200)
+  assert.equal(sans.corps.publie, false, 'sans consentement, jamais publié')
+  const refus = await appel(`/api/pilotage/avis/${sans.corps.id}`, { methode: 'PATCH', corps: { publie: true } })
+  assert.equal(refus.statut, 400)
+  const avec = await appel('/api/pilotage/avis', { methode: 'POST', corps: { texte: 'Des outils que j’utilise dès le lendemain.', auteur: 'Jean-Marc Hoarau', source: 'courriel', note: 5, consentement: { date: '2026-12-10', mode: 'courriel', preuve: 'Courriel du 10/12' }, publie: true } })
+  assert.equal(avec.corps.publie, true)
+  const site = await appel('/p/api/site', { sansCookie: true })
+  const publies = site.corps.temoignages.filter((t) => t.texte.includes('lendemain'))
+  assert.equal(publies.length, 1)
+  assert.equal(publies[0].auteur, 'Jean-Marc H.', 'nom complet jamais publié')
+  assert.ok(!site.corps.temoignages.some((t) => t.texte.includes('très utile')), 'avis sans consentement absent du site')
+  assert.equal((await appel('/api/pilotage/avis', { methode: 'POST', corps: { texte: 'court', auteur: 'X' } })).statut, 400)
+  assert.equal((await appel(`/api/pilotage/avis/${avec.corps.id}`, { methode: 'DELETE' })).corps.ok, true)
 })
 
 test('déconnexion : la session ne vaut plus rien', async () => {

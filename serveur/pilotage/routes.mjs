@@ -1138,6 +1138,38 @@ export async function routerPilotage(req, res, url, ip) {
     return json(res, { ok: true })
   }
 
+  // Avis ajoutés à la main (oral, courriel, Google, courrier) : affichés sur le site SEULEMENT avec un consentement
+  // écrit daté (RGPD art. 6.1.a et 7 : preuve du consentement) et toujours signés « Prénom I. » (minimisation).
+  if (route === '/avis' && methode === 'GET') {
+    return json(res, { avis: db.lister('avis').reverse(), formations: db.lister('formation', (f) => !f.marqueBlanche).map((f) => ({ id: f.id, intitule: f.intitule })) })
+  }
+  if (route === '/avis' && methode === 'POST') {
+    const b = await lireJson(req)
+    const avis = lireAvis(b)
+    const o = db.enregistrer('avis', { ...avis, publie: !!b.publie && !!avis.consentement })
+    db.tracer('avis.ajout', { id: o.id, source: o.source, publie: o.publie }, 'dirigeant')
+    return json(res, o)
+  }
+  const rAvis = route.match(/^\/avis\/(avi_[A-Za-z0-9_-]{4,40})$/)
+  if (rAvis && methode === 'PATCH') {
+    const b = await lireJson(req)
+    const o = db.modifier('avis', rAvis[1], (a) => {
+      if (b.texte !== undefined || b.auteur !== undefined || b.formation !== undefined || b.source !== undefined || b.note !== undefined || b.consentement !== undefined) Object.assign(a, lireAvis({ ...a, ...b }))
+      if (b.publie !== undefined) {
+        if (b.publie && !a.consentement) throw erreur(400, 'Sans consentement écrit daté, cet avis ne peut pas être publié.')
+        a.publie = !!b.publie
+      }
+    })
+    if (!o) throw erreur(404, 'Avis introuvable.')
+    db.tracer('avis.maj', { id: o.id, publie: o.publie }, 'dirigeant')
+    return json(res, o)
+  }
+  if (rAvis && methode === 'DELETE') {
+    const ok = db.supprimer('avis', rAvis[1])
+    db.tracer('avis.suppression', { id: rAvis[1] }, 'dirigeant')
+    return json(res, { ok })
+  }
+
   // Réglages, journal
   if (route === '/reglages' && methode === 'GET') return json(res, { vendeur: { ...F.VENDEUR_DEFAUT, ...db.reglage('vendeur', {}) }, delaiPaiementJours: db.reglage('delaiPaiementJours', 30), publication: db.reglage('publication', PUBLICATION_DEFAUT) })
   if (route === '/reglages' && methode === 'PATCH') {
@@ -1156,6 +1188,21 @@ export async function routerPilotage(req, res, url, ip) {
   if (route === '/journal' && methode === 'GET') return json(res, { lignes: db.lireJournal(300), integrite: db.verifierJournal() })
 
   throw erreur(404, 'Introuvable.')
+}
+
+/* ---------- Avis saisis à la main ---------- */
+const SOURCES_AVIS = ['oral', 'courriel', 'google', 'courrier', 'questionnaire', 'autre']
+function lireAvis(b) {
+  const texte = S.texte(b.texte, 400)
+  const auteur = S.texte(b.auteur, 80)
+  if (texte.length < 12) throw erreur(400, 'L’avis doit faire au moins 12 caractères.')
+  if (!/^[\p{L}' -]{1,60}$/u.test(auteur)) throw erreur(400, 'Indiquez le prénom et le nom de la personne (lettres seulement).')
+  const formation = b.formation ? db.lire('formation', String(b.formation)) : null
+  if (formation?.marqueBlanche) throw erreur(400, 'Formation en marque blanche : aucun avis ne peut être publié au nom de YEBA.')
+  const c = b.consentement
+  const consentement = c && S.DATE.test(c.date) && ['ecrit', 'courriel', 'formulaire'].includes(c.mode) ? { date: c.date, mode: c.mode, preuve: S.texte(c.preuve, 200) } : null
+  const note = b.note == null || b.note === '' ? null : S.nombre(b.note, 1, 5)
+  return { texte, auteur, formation: formation?.id || null, formationLibre: formation ? '' : S.texte(b.formationLibre, 120), source: SOURCES_AVIS.includes(b.source) ? b.source : 'autre', note, consentement }
 }
 
 /* ---------- Publication sur le site (indicateurs choisis + témoignages consentis) ---------- */
@@ -1188,6 +1235,16 @@ export function publicationSite() {
           .flatMap((a) => a.temoignages)
           .filter((t) => !db.lire('formation', t.formation)?.marqueBlanche)
           .map((t) => ({ ...t, formation: db.lire('formation', t.formation)?.intitule || '', id: createHash('sha256').update(t.texte + t.auteur).digest('hex').slice(0, 12) }))
+          .concat(
+            // Avis saisis à la main : publiés seulement si cochés ET consentement daté
+            db.lister('avis', (a) => a.publie && a.consentement && !db.lire('formation', a.formation)?.marqueBlanche).map((a) => ({
+              texte: a.texte,
+              auteur: QS.signature(a.auteur),
+              formation: db.lire('formation', a.formation)?.intitule || a.formationLibre || '',
+              date: a.cree.slice(0, 10),
+              id: createHash('sha256').update('avis:' + a.id).digest('hex').slice(0, 12),
+            })),
+          )
           .filter((t) => !masques.has(t.id))
           .slice(-40)
       : [],

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { BookOpenCheck, CalendarCheck2, FileSignature, Mic, Receipt, ScrollText, Send, Settings, ShieldCheck, Users, LogOut, KeyRound, Loader2, Menu, X, ClipboardCheck, Landmark, Inbox, Stethoscope, Bot, Siren, Stamp } from 'lucide-react'
+import { BookOpenCheck, CalendarCheck2, FileSignature, Mic, Receipt, ScrollText, Send, Settings, ShieldCheck, Users, LogOut, KeyRound, Loader2, Menu, X, ClipboardCheck, Landmark, Inbox, Stethoscope, Bot, Siren, Stamp, MessageSquareQuote, Globe } from 'lucide-react'
 import logo from '../../public/media/logo-yeba.png'
 import { api, quandDeconnecte } from './api.js'
 import { Chargement, Erreur, useCharger, useNotifier } from './ui.jsx'
@@ -19,8 +19,9 @@ import Diagnostic from './Diagnostic.jsx'
 import Projets from './Projets.jsx'
 import Alertes from './Alertes.jsx'
 import Signer from './Signer.jsx'
+import Avis from './Avis.jsx'
 import { BarreAccessibilite } from './Accessibilite.jsx'
-import { MARQUE } from './marque.js'
+import { MARQUE, SITE_URL } from './marque.js'
 
 // Les modules sont rangés en 4 familles, avec une phrase « à quoi ça sert » et des mots-clés
 // pour la recherche rapide : on trouve un écran par ce qu'on veut faire, pas par son nom.
@@ -34,6 +35,7 @@ const MODULES = [
   { cle: 'inscriptions', groupe: 1, titre: 'Inscriptions', icone: Inbox, C: Inscriptions, aide: 'Demandes reçues en ligne pour vos sessions inter.', mots: 'demande candidature formulaire inscription' },
   { cle: 'personnes', groupe: 1, titre: 'Stagiaires', icone: Users, C: Personnes, aide: 'Une fiche par personne formée.', mots: 'apprenant participant personne élève handicap' },
   { cle: 'sequencage', groupe: 1, titre: 'Séquençage', icone: FileSignature, C: Sequencage, aide: 'Le déroulé pédagogique minute par minute.', mots: 'déroulé pédagogie progression objectifs bloom programme' },
+  { cle: 'avis', groupe: 1, titre: 'Avis clients', icone: MessageSquareQuote, C: Avis, aide: 'Les avis reçus, affichés sur votre site avec l’accord des personnes.', mots: 'témoignage avis google recommandation site vitrine' },
   { cle: 'audits', groupe: 1, titre: 'Audits & devis', icone: Mic, C: Audits, aide: 'Entretiens clients (RGPD, IA) et devis qui en sortent.', mots: 'audit conseil devis client rgpd ia act enregistrement' },
   { cle: 'factures', groupe: 2, titre: 'Factures', icone: Receipt, C: Factures, aide: 'Factures, avoirs et paiements.', mots: 'facture paiement avoir encaissement opco argent' },
   { cle: 'administratif', groupe: 2, titre: 'Administratif', icone: Landmark, C: Administratif, aide: 'BPF, financements, factures électroniques.', mots: 'bpf bilan pédagogique financier déclaration opco cpf chorus' },
@@ -233,6 +235,9 @@ export default function App() {
           )
         })}
         <div className="menu-bas">
+          <a className="menu-lien" href={SITE_URL} target="_blank" rel="noopener noreferrer">
+            <Globe size={20} aria-hidden /> Mon site YEBA FORMATIONS
+          </a>
           <button onClick={() => api.deconnexion().finally(etat.recharger)}>
             <LogOut size={20} aria-hidden /> Se déconnecter
           </button>
