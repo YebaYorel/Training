@@ -22,24 +22,30 @@ import Signer from './Signer.jsx'
 import { BarreAccessibilite } from './Accessibilite.jsx'
 import { MARQUE } from './marque.js'
 
+// Les modules sont rangés en 4 familles, avec une phrase « à quoi ça sert » et des mots-clés
+// pour la recherche rapide : on trouve un écran par ce qu'on veut faire, pas par son nom.
+const GROUPES = ['Au quotidien', 'Mes formations', 'Gestion de l’organisme', 'Outils et réglages']
 const MODULES = [
-  { cle: 'tableau', titre: 'Aujourd’hui', icone: CalendarCheck2, C: Tableau },
-  { cle: 'formations', titre: 'Formations', icone: BookOpenCheck, C: Formations },
-  { cle: 'alertes', titre: 'Alertes', icone: Siren, C: Alertes },
-  { cle: 'signer', titre: 'À signer', icone: Stamp, C: Signer },
-  { cle: 'validations', titre: 'À valider', icone: Send, C: Validations },
-  { cle: 'inscriptions', titre: 'Inscriptions', icone: Inbox, C: Inscriptions },
-  { cle: 'factures', titre: 'Factures', icone: Receipt, C: Factures },
-  { cle: 'administratif', titre: 'Administratif', icone: Landmark, C: Administratif },
-  { cle: 'qualite', titre: 'Qualité', icone: ClipboardCheck, C: Qualite },
-  { cle: 'audits', titre: 'Audits & devis', icone: Mic, C: Audits },
-  { cle: 'sequencage', titre: 'Séquençage', icone: FileSignature, C: Sequencage },
-  { cle: 'personnes', titre: 'Stagiaires', icone: Users, C: Personnes },
-  { cle: 'diagnostic', titre: 'Diagnostic', icone: Stethoscope, C: Diagnostic },
-  { cle: 'projets', titre: 'Projets (agents IA)', icone: Bot, C: Projets },
-  { cle: 'reglages', titre: 'Réglages', icone: Settings, C: Reglages },
-  { cle: 'journal', titre: 'Journal de preuves', icone: ScrollText, C: Journal },
+  { cle: 'tableau', groupe: 0, titre: 'Aujourd’hui', icone: CalendarCheck2, C: Tableau, aide: 'Ce qui se passe aujourd’hui et ce qui vous attend.', mots: 'accueil tableau de bord journée agenda' },
+  { cle: 'validations', groupe: 0, titre: 'À valider', icone: Send, C: Validations, aide: 'Rien ne part sans votre accord : relisez puis envoyez.', mots: 'envoi mail courriel convocation facture devis brevo' },
+  { cle: 'signer', groupe: 0, titre: 'À signer', icone: Stamp, C: Signer, aide: 'Vos signatures, celles attendues des clients et stagiaires.', mots: 'signature tampon convention contrat paraphe' },
+  { cle: 'alertes', groupe: 0, titre: 'Alertes', icone: Siren, C: Alertes, aide: 'Ce qui cloche, du plus grave au moins grave.', mots: 'urgence problème retard rappel notification' },
+  { cle: 'formations', groupe: 1, titre: 'Formations', icone: BookOpenCheck, C: Formations, aide: 'Vos sessions : dates, stagiaires, documents, émargement.', mots: 'session stage module inter intra convocation émargement programme' },
+  { cle: 'inscriptions', groupe: 1, titre: 'Inscriptions', icone: Inbox, C: Inscriptions, aide: 'Demandes reçues en ligne pour vos sessions inter.', mots: 'demande candidature formulaire inscription' },
+  { cle: 'personnes', groupe: 1, titre: 'Stagiaires', icone: Users, C: Personnes, aide: 'Une fiche par personne formée.', mots: 'apprenant participant personne élève handicap' },
+  { cle: 'sequencage', groupe: 1, titre: 'Séquençage', icone: FileSignature, C: Sequencage, aide: 'Le déroulé pédagogique minute par minute.', mots: 'déroulé pédagogie progression objectifs bloom programme' },
+  { cle: 'audits', groupe: 1, titre: 'Audits & devis', icone: Mic, C: Audits, aide: 'Entretiens clients (RGPD, IA) et devis qui en sortent.', mots: 'audit conseil devis client rgpd ia act enregistrement' },
+  { cle: 'factures', groupe: 2, titre: 'Factures', icone: Receipt, C: Factures, aide: 'Factures, avoirs et paiements.', mots: 'facture paiement avoir encaissement opco argent' },
+  { cle: 'administratif', groupe: 2, titre: 'Administratif', icone: Landmark, C: Administratif, aide: 'BPF, financements, factures électroniques.', mots: 'bpf bilan pédagogique financier déclaration opco cpf chorus' },
+  { cle: 'qualite', groupe: 2, titre: 'Qualité', icone: ClipboardCheck, C: Qualite, aide: 'Les registres que l’auditeur Qualiopi demande.', mots: 'qualiopi réclamation amélioration satisfaction registre indicateur' },
+  { cle: 'diagnostic', groupe: 2, titre: 'Diagnostic', icone: Stethoscope, C: Diagnostic, aide: 'Ce qui manque à l’organisme, et où le corriger.', mots: 'conformité contrôle obligation score manque' },
+  { cle: 'journal', groupe: 2, titre: 'Journal de preuves', icone: ScrollText, C: Journal, aide: 'Qui a fait quoi, quand : la trace pour l’audit.', mots: 'historique trace preuve log contrôle' },
+  { cle: 'projets', groupe: 3, titre: 'Agents IA', icone: Bot, C: Projets, aide: 'Vos assistants spécialisés, appelés dans Claude.', mots: 'projets agents ia claude automatisation' },
+  { cle: 'reglages', groupe: 3, titre: 'Réglages', icone: Settings, C: Reglages, aide: 'Organisme, envois (Brevo), connexions, sécurité.', mots: 'paramètres configuration brevo siret nda logo compte' },
 ]
+
+// Recherche tolérante : sans accents ni majuscules
+const plat = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 function Connexion({ deuxFacteurs, onConnecte }) {
   const [mdp, setMdp] = useState('')
@@ -97,6 +103,7 @@ export default function App() {
   const [voyants, setVoyants] = useState(null)
   const notifier = useNotifier()
   const [menuOuvert, setMenuOuvert] = useState(false)
+  const [recherche, setRecherche] = useState('')
   const deconnecte = useCallback(() => etat.recharger(), [etat.recharger])
   useEffect(() => quandDeconnecte(deconnecte), [deconnecte])
   useEffect(() => {
@@ -111,6 +118,18 @@ export default function App() {
     }
     addEventListener('hashchange', surHash)
     return () => removeEventListener('hashchange', surHash)
+  }, [])
+  useEffect(() => {
+    const raccourci = (e) => {
+      const ecrit = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable
+      if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !ecrit)) {
+        e.preventDefault()
+        setMenuOuvert(true)
+        requestAnimationFrame(() => document.getElementById('trouver')?.focus())
+      }
+    }
+    document.addEventListener('keydown', raccourci)
+    return () => document.removeEventListener('keydown', raccourci)
   }, [])
   useEffect(() => {
     if (!menuOuvert) return
@@ -152,6 +171,8 @@ export default function App() {
   }
   const M = MODULES.find((x) => x.cle === module) || MODULES[0]
   document.title = `${M.titre} — ${MARQUE}`
+  const q = plat(recherche.trim())
+  const visibles = q ? MODULES.filter((x) => plat(`${x.titre} ${x.aide} ${x.mots} ${GROUPES[x.groupe]}`).includes(q)) : MODULES
   return (
     <div className={'coque' + (menuOuvert ? ' menu-ouvert' : '')}>
       <a className="aller-contenu" href="#contenu" onClick={(e) => { e.preventDefault(); document.getElementById('contenu')?.focus() }}>Aller au contenu</a>
@@ -172,14 +193,45 @@ export default function App() {
             <span>{MARQUE}</span>
           </div>
         </div>
-        {MODULES.map(({ cle, titre, icone: I }) => (
-          <button key={cle} aria-current={cle === M.cle ? 'page' : undefined} onClick={() => { setMenuOuvert(false); aller(cle) }}>
-            <I size={20} aria-hidden /> {titre}
-            {cle === 'validations' && compteur > 0 && <span className="pastille" aria-label={`${compteur} en attente`}>{compteur}</span>}
-            {cle === 'alertes' && voyants && voyants.critique + (voyants.nonLus || 0) > 0 && <span className="pastille" aria-label={`${voyants.critique} alerte(s) critique(s), ${voyants.nonLus || 0} événement(s) non lu(s)`}>{voyants.critique + (voyants.nonLus || 0)}</span>}
-            {cle === 'signer' && voyants?.aSigner > 0 && <span className="pastille" aria-label={`${voyants.aSigner} document(s) à signer`}>{voyants.aSigner}</span>}
-          </button>
-        ))}
+        <div className="trouver" role="search">
+          <label htmlFor="trouver">Trouver un écran</label>
+          <input
+            id="trouver"
+            type="search"
+            placeholder="Ex. : facture, signature, BPF…"
+            autoComplete="off"
+            value={recherche}
+            aria-describedby="trouver-aide"
+            onChange={(e) => setRecherche(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && visibles[0]) { setRecherche(''); setMenuOuvert(false); aller(visibles[0].cle) }
+              if (e.key === 'Escape') setRecherche('')
+            }}
+          />
+          <span id="trouver-aide" className="trouver-aide">Raccourci : Ctrl + K. Entrée ouvre le premier résultat.</span>
+        </div>
+        {visibles.length === 0 && <p className="trouver-vide">Aucun écran ne correspond. Essayez un autre mot.</p>}
+        {GROUPES.map((g, i) => {
+          const liste = visibles.filter((x) => x.groupe === i)
+          if (!liste.length) return null
+          return (
+            <div className="menu-groupe" key={g} role="group" aria-labelledby={`groupe-${i}`}>
+              <h2 id={`groupe-${i}`}>{g}</h2>
+              {liste.map(({ cle, titre, aide, icone: I }) => (
+                <button key={cle} title={aide} aria-current={cle === M.cle ? 'page' : undefined} onClick={() => { setRecherche(''); setMenuOuvert(false); aller(cle) }}>
+                  <I size={20} aria-hidden />
+                  <span className="menu-libelle">
+                    {titre}
+                    {recherche && <small>{aide}</small>}
+                  </span>
+                  {cle === 'validations' && compteur > 0 && <span className="pastille" aria-label={`${compteur} en attente`}>{compteur}</span>}
+                  {cle === 'alertes' && voyants && voyants.critique + (voyants.nonLus || 0) > 0 && <span className="pastille" aria-label={`${voyants.critique} alerte(s) critique(s), ${voyants.nonLus || 0} événement(s) non lu(s)`}>{voyants.critique + (voyants.nonLus || 0)}</span>}
+                  {cle === 'signer' && voyants?.aSigner > 0 && <span className="pastille" aria-label={`${voyants.aSigner} document(s) à signer`}>{voyants.aSigner}</span>}
+                </button>
+              ))}
+            </div>
+          )
+        })}
         <div className="menu-bas">
           <button onClick={() => api.deconnexion().finally(etat.recharger)}>
             <LogOut size={20} aria-hidden /> Se déconnecter
@@ -189,6 +241,11 @@ export default function App() {
       <div className="colonne">
         <BarreAccessibilite />
         <main className="contenu" id="contenu" tabIndex={-1}>
+          {!cible && (
+            <p className="fil-ariane">
+              <span>{GROUPES[M.groupe]}</span> <span aria-hidden>›</span> <strong>{M.titre}</strong> <span className="fil-aide">— {M.aide}</span>
+            </p>
+          )}
           <M.C cible={cible} aller={aller} services={etat.donnees.services} referentiels={etat.donnees} voyants={voyants} />
         </main>
       </div>

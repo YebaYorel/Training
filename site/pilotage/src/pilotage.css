@@ -362,3 +362,18 @@ html[data-contraste='fort'] a { text-decoration: underline; }
 .parcours-colonnes li { list-style: none; padding: 8px 0; border-bottom: 1px solid var(--trait); }
 .parcours-colonnes ul { padding: 0; margin: 0; }
 .apercu-paraphe { max-height: 90px; max-width: 220px; border: 1px dashed var(--trait); border-radius: 8px; padding: 6px; background: #fff; }
+
+/* ---------- Prise en main (2026-12-11) : menu en familles, recherche, fil d'Ariane ---------- */
+.trouver { padding: 0 6px 10px; }
+.trouver label { display: block; font-size: 0.85rem; font-weight: 700; color: #fff; margin-bottom: 4px; }
+.trouver input { width: 100%; font: inherit; font-size: 1rem; padding: 10px 12px; border-radius: 10px; border: 2px solid transparent; background: #fff; color: var(--noir); min-height: 44px; }
+.trouver input:focus-visible { outline: 3px solid var(--or); outline-offset: 2px; }
+.trouver-aide { display: block; font-size: 0.78rem; color: rgba(255, 255, 255, 0.8); margin-top: 4px; }
+.trouver-vide { color: #fff; font-size: 0.9rem; padding: 6px 10px; }
+.menu-groupe { margin-top: 10px; display: flex; flex-direction: column; gap: 2px; }
+.menu-groupe h2 { font-family: 'Inter', sans-serif; font-size: 0.8rem; font-weight: 700; color: var(--or); margin: 6px 12px 2px; }
+.menu-libelle { display: flex; flex-direction: column; line-height: 1.25; }
+.menu-libelle small { font-size: 0.78rem; font-weight: 400; opacity: 0.85; }
+.fil-ariane { margin: 0 0 14px; font-size: 0.92rem; color: var(--gris); display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.fil-ariane strong { color: var(--bleu); }
+@media (max-width: 700px) { .fil-aide { display: none; } }
