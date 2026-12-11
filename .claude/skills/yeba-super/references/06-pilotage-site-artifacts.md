@@ -128,3 +128,13 @@ blanche** (FOR-0005, FOR-0007) ; un document interne n'est jamais publié ;
 polices auto-hébergées. Avant la mise en ligne : boîte
 `contact@yebaformations.re`, champs `[À …]` des pages légales, programmes à 7 h
 par jour dans Airtable.
+
+### Mise à jour du 2026-12-11 (soir)
+
+- YEBA Center est **fusionné dans la branche de travail** `claude/eloquent-wozniak-3lpzc1` (tests 23/23).
+- Ajouts de prise en main : menu en 4 familles (Au quotidien, Mes formations, Gestion de l’organisme,
+  Outils et réglages), recherche d’écran (Ctrl + K, sans accents), fil d’Ariane avec « à quoi sert cet écran ».
+- Sur claude.ai, dossier d’artifacts **« YEBA — mes outils »** : Pilotage, YEBA Studio,
+  YEBA Center (démonstration sur données fictives, rien n’est enregistré) et Publicité Brevo.
+- La démo est construite avec `vite build --base ./` et un petit script qui rejoue des réponses
+  enregistrées sur une base fictive. Elle ne remplace pas l’hébergement réel (VPS en UE).
