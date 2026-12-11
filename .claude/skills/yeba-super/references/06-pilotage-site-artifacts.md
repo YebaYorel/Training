@@ -138,3 +138,26 @@ par jour dans Airtable.
   YEBA Center (démonstration sur données fictives, rien n’est enregistré) et Publicité Brevo.
 - La démo est construite avec `vite build --base ./` et un petit script qui rejoue des réponses
   enregistrées sur une base fictive. Elle ne remplace pas l’hébergement réel (VPS en UE).
+
+### Mise à jour du 2026-12-11 (suite)
+
+- **Site** : l’écran d’ouverture se joue à **chaque ouverture et rechargement** (pas en navigation
+  interne, pas en « moins d’animations »). `site/src/vitrine.jsx` : une image SVG animée par formation
+  (thème choisi par référence, `THEME_REF`), animée au survol, et au clic une **bande-annonce de 13 s**
+  (titre, objectifs, programme, pratique, action) qui s’agrandit depuis l’image (`layoutId`), puis la fiche.
+  Uniquement sur le site, jamais dans YEBA Center, Pilotage ou Studio (demande d’Aurélien).
+- Liens croisés : pied de page du site → YEBA Center (`VITE_PLATEFORME_URL`, sinon
+  `https://center.yebaformations.re`, `nofollow`) ; menu de YEBA Center → site (`VITE_SITE_URL`).
+- **Avis clients** dans YEBA Center (`/api/pilotage/avis`) : publiés sur le site seulement avec un
+  consentement daté et prouvé, signés « Prénom I. ». Les avis restent dans YEBA Center, pas dans Airtable.
+- SEO : FAQPage en données structurées, codes `GOOGLE_SITE_VERIFICATION` / `BING_SITE_VERIFICATION`
+  lus au build. Pas d’`aggregateRating` (avis auto-promotionnels non affichés par Google).
+- **Brevo** : e-mail « 3 piliers » (Former / Mettre en place / Sécuriser), tableaux et styles en ligne,
+  aucune image externe, mentions NDA « ne vaut pas agrément de l’État » et Qualiopi « actions de
+  formation ». Le modèle d’Anthony SCHERMANN (dossier Drive « Génération 88 ») reste à part, intact.
+- Ne jamais inventer de programme : **aucune fiche soft skills** au catalogue (présentées « sur demande ») ;
+  durée de FOR-0011 incohérente (titre 3 j, fiche 2 j) en attente d’Aurélien.
+- Artifacts ajoutés au dossier « YEBA — mes outils » : aperçu du site (`npm run apercu`, fichier
+  unique) et rapport du 11 décembre (comparatif Dendreo / Digiforma / SoWeSign, SEO, IFA).
+- IFA répond par mots-clés (aucun modèle d’IA) ; toute évolution vers une IA générative → modèle
+  hébergé en UE + transparence IA Act art. 50.
