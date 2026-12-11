@@ -36,7 +36,9 @@ const MODULES = [
 ]
 const MODULES_INTERNES = ['tableau', 'coffre', 'parcours', 'bpf']
 // Le lien Airtable interne n'existe que sur le poste de YEBA : absent des versions publiées (studio, aperçu).
-const INTERNE = !['studio', 'apercu', 'client'].includes(import.meta.env.MODE)
+// Mode interne « Espace YEBA » abandonné le 2026-12-06 (doublon) : le centre de contrôle d'Aurélien est l'artifact
+// « Pilotage ». Ce code ne sert plus qu'au produit YEBA Studio vendu aux organismes de formation.
+const INTERNE = false
 const ESSAI_JOURS = 14
 const VERROU_MINUTES = 15
 
@@ -82,7 +84,7 @@ export default function App() {
   /* ---------- Démarrage ---------- */
   useEffect(() => {
     codePoste().then(setPoste)
-    if (INTERNE) import('./donnees.js').then((m) => m.proxyDisponible().then(setInterneDispo))
+    if (INTERNE) import('./donnees-vide.js').then((m) => m.proxyDisponible().then(setInterneDispo))
     sante().then((s) => setIaServeur(!!(s.ok && s.ia)))
     const h = () => setModule(moduleDemande())
     addEventListener('hashchange', h)
@@ -192,7 +194,7 @@ export default function App() {
   async function passerInterne() {
     setEtat('Lecture d’Airtable…')
     try {
-      const { chargerDirect } = await import('./donnees.js')
+      const { chargerDirect } = await import('./donnees-vide.js')
       setDbInterne(await chargerDirect())
       setMode('interne')
       setEtat('')

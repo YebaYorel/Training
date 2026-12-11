@@ -51,3 +51,12 @@ dist-ssr/
 
 # Photos de logiciel prises sur données fictives (sorties de travail, dépôt public)
 photos-yeba-center/
+
+# Pilotage : données personnelles et build, jamais dans Git
+donnees-pilotage/
+dist-pilotage/
+*.sqlite
+*.sqlite-*
+
+# Brouillons des agents YEBA (jamais versionnés : dépôt public)
+brouillons/

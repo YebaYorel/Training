@@ -44,14 +44,20 @@ import {
   Wallet,
   Workflow,
   X,
+  CalendarDays,
 } from 'lucide-react'
 import { AGENDA, CERTIFS, CONSEIL_GOUVERNANCE, ENTREPRISE, FILTRES, FINANCEURS, FORMATIONS, MATERIEL, MODULES, PROFILS, SYNCHRO, euros } from './data.js'
 import { CarteInclinee, Compteur, Pitons, ReseauPitons, Reveal, TitreAnime } from './anim.jsx'
 import { Parcours, Questions, Resultats, Reunion } from './experience.jsx'
 import Lanceur from './ifa/Lanceur.jsx'
 import Qualiopi, { Lecteur } from './qualiopi.jsx'
+import AvisStagiaires from './avis.jsx'
 import { DOCS_GOUVERNANCE } from './gouvernance-docs.js'
 import { slugFormation } from './liens.js'
+
+// Plateforme visible (inscriptions inter, espace stagiaire), hébergée chez OVH. Lien affiché seulement si l'adresse
+// est fournie au build : VITE_PLATEFORME_URL=https://… npm run build
+const PLATEFORME_URL = import.meta.env.VITE_PLATEFORME_URL || ''
 import Studio from './studio.jsx'
 import { useIntroTerminee } from './intro.jsx'
 import DEROULES from './deroules.json'
@@ -152,6 +158,7 @@ export default function App() {
         <Gouvernance />
         <Qualiopi />
         <Studio />
+        <AvisStagiaires />
         <Resultats />
         <APropos />
         <Reunion />
@@ -1687,6 +1694,11 @@ function Contact() {
               <motion.a className="btn btn-contour" href={'mailto:' + ENTREPRISE.email} whileHover={{ scale: 1.03 }}>
                 <Mail size={22} aria-hidden="true" /> Écrire un e-mail
               </motion.a>
+              {PLATEFORME_URL && (
+                <motion.a className="btn btn-contour" href={PLATEFORME_URL.replace(/\/$/, '') + '/p/?sessions'} whileHover={{ scale: 1.03 }}>
+                  <CalendarDays size={22} aria-hidden="true" /> Sessions ouvertes et inscription
+                </motion.a>
+              )}
             </div>
             <p style={{ fontSize: '0.95rem', marginTop: 26 }}>
               <HeartHandshake size={18} aria-hidden="true" style={{ display: 'inline', verticalAlign: '-3px' }} /> Sainte-Clotilde —

@@ -60,6 +60,26 @@ présenté en gros visuel + 3 mots, le détail allant dans les notes du formateu
    puis regarder chaque page (LibreOffice affiche les effets modernes en fondu,
    c'est normal : le rendu Morph se voit dans PowerPoint 2019+ / Microsoft 365).
 
+### Diapositives QR (quiz, évaluations, positionnement) — automatique
+
+Toute formation produite comporte **au moins 3 diapositives QR** : accueil (positionnement),
+chaque quiz du déroulé, évaluation à chaud du dernier jour. Ne jamais dessiner un QR soi-même.
+
+1. Dans le Pilotage : Formations → la formation → onglet **Questionnaires** → « QR permanent de la
+   formation » → **Image pour PowerPoint (PNG)**. (Hors session précise, modèle YEBA réutilisable :
+   Réglages → **QR général de la salle**.)
+2. Insérer :
+   ```bash
+   python .claude/skills/yeba-powerpoint/scripts/inserer_qr.py sortie.pptx sortie-qr.pptx \
+     --qr qr-formation.png --lien "adresse courte affichée" \
+     --diapo 1:"Scannez pour nous rejoindre" --diapo 9:"Quiz : à vous de jouer" --diapo 22:"Votre avis compte"
+   ```
+   `--blanc` pour un autre centre (aucune couleur YEBA). Les numéros sont ceux du fichier d'entrée.
+3. Fonctionnement à expliquer au formateur (notes de la diapositive) : le QR ne change jamais ; la page du
+   stagiaire attend puis s'ouvre seule sur ce qui est lancé dans le Pilotage (salle en direct en priorité,
+   sinon le questionnaire marqué « Via le QR »), puis revient en attente pour l'activité suivante.
+4. Relancer `verifier_accessibilite.py` : 0 erreur exigée.
+
 ## 3. Variante « ultramoderne web »
 
 Pour une présentation à l'écran très animée (salon, pitch, public exigeant),

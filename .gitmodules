@@ -1,0 +1,8 @@
+[submodule "references/free-programming-books"]
+	path = references/free-programming-books
+	url = https://github.com/EbookFoundation/free-programming-books
+	shallow = true
+[submodule "references/awesome"]
+	path = references/awesome
+	url = https://github.com/sindresorhus/awesome
+	shallow = true

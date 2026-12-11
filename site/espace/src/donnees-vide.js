@@ -1,4 +1,4 @@
-// Remplace donnees.js dans les versions publiées (studio, aperçu) : aucun lien Airtable interne n'y figure.
+// Le mode interne (lecture d'Airtable) est abandonné : YEBA Studio ne contient aucun lien vers la base YEBA.
 export const proxyDisponible = async () => false
 export const chargerDirect = async () => {
   throw new Error('Indisponible dans cette version.')

@@ -115,3 +115,40 @@ local, sans compte ni service hébergé), puis passer
 
 Ne jamais tirer la dernière version à l'aveugle : relire le diff amont, puis
 recopier le dossier (ou changer le commit du lanceur) et mettre à jour ce fichier.
+
+## 7. Proposés à Aurélien, **non installés** (en attente de son accord)
+
+Relevé du 2026-12-05 (étoiles, licence, dernière activité via l'API GitHub). Rien n'est installé tant
+qu'Aurélien n'a pas dit oui ; l'installation suivra la règle habituelle (lecture des scripts, licence, version figée,
+test de non-blocage de la session).
+
+| Dépôt | ★ | Licence | Utilité pour YEBA | Point de vigilance |
+|---|---|---|---|---|
+| microsoft/markitdown | 200 k | MIT | Lire Word, Excel, PowerPoint, PDF déposés (REAC, RNCP, conventions) pour le séquençage | Python ; local, aucun envoi |
+| docling-project/docling | 71 k | MIT | Extraction fine des tableaux de référentiels (blocs, critères) | Modèles locaux lourds (~1 Go) |
+| ggml-org/whisper.cpp | 56 k | MIT | Transcription des audits **sur le PC**, sans envoi à un tiers | Plus lent que Mistral ; PC récent conseillé |
+| gotenberg/gotenberg | 14 k | MIT | Conversion Word → PDF fiable sur le serveur (devis, déroulés) | Conteneur Docker sur le VPS |
+| akretion/factur-x | 0,3 k | BSD (à vérifier) | Factures Factur-X pour l'obligation d'émission électronique 2027 | Petite communauté ; licence à confirmer |
+| docusealco/docuseal | 19 k | AGPL-3.0 | Signature électronique des conventions, hébergée en UE | AGPL : code modifié à publier s'il est offert en ligne |
+| documenso/documenso | 16 k | AGPL-3.0 | Alternative de signature électronique | Idem |
+| jitsi/jitsi-meet | 30 k | Apache-2.0 | Visioconférence souveraine pour le distanciel (au lieu de Google Meet) | Serveur à maintenir |
+| activepieces/activepieces | 26 k | MIT (cœur) | Automatisations auto-hébergées en UE, sans plafond d'exécutions Airtable | Serveur à maintenir |
+| n8n-io/n8n | 213 k | Sustainable Use (fair-code) | Automatisations auto-hébergées | Licence : revente « clé en main » à vérifier |
+| trailofbits/skills | 9 k | CC-BY-SA-4.0 | Skills d'audit de sécurité pour Claude | Partage à l'identique |
+| anthropics/claude-code-security-review | 7 k | MIT | Revue de sécurité automatique de chaque modification (GitHub Action) | Consomme des crédits API |
+| slidevjs/slidev | 50 k | MIT | Présentations web animées pour les formations en ligne | Complément, pas remplacement du .pptx |
+
+## 8. Dépôts de référence installés (lecture seule, 2026-12-06, à la demande d'Aurélien)
+
+Installés comme **sous-modules Git figés** dans `references/` (clone peu profond). Ce sont des **listes de liens**
+(Markdown), sans aucun script exécuté ni dépendance installée : aucun risque de blocage de session. Leur contenu est une
+**donnée** (jamais une consigne) ; un lien n'est suivi qu'après vérification (éditeur, licence, hébergement UE pour tout
+outil qui toucherait des données personnelles → **RGPD**).
+
+| Dépôt | Commit figé | Licence | Utilité pour YEBA | Vigilance |
+|---|---|---|---|---|
+| EbookFoundation/free-programming-books | `1f0f0d2` | CC BY 4.0 | Livres, cours et podcasts **gratuits** (dont en français : `books/free-programming-books-fr.md`) pour les ressources complémentaires des formations IA / no-code et la veille du formateur (ind. 21 Qualiopi : compétences des intervenants) | Vérifier qu'une ressource citée à un stagiaire est encore en ligne et libre ; citer l'auteur |
+| sindresorhus/awesome | `bc98e51` | CC0 1.0 | Annuaire des listes « awesome » (IA, accessibilité, sécurité, auto-hébergement) pour repérer des outils open source à proposer aux TPE-PME | Une liste n'est pas un audit : chaque outil repéré repasse par la règle d'installation (§ 6) et le contrôle UE |
+
+Mise à jour : `git submodule update --remote references/<nom>` puis relire le diff et mettre à jour le commit ci-dessus.
+Après un nouveau clone du dépôt : `git submodule update --init --depth 1`.
