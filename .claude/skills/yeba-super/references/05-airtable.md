@@ -113,3 +113,20 @@ Les actions d'envoi mélangent `gmailSendEmail` et `sendEmail`. Plan gratuit :
 | 12 | Pré-inscription non publiée | relire la mention RGPD, puis publier et brancher l'automatisation 1️⃣ | RGPD art. 13 |
 | 13 | APPRENANTS : date de naissance, adresse | les justifier (financeur ou certificateur) ou les retirer | RGPD art. 5 c |
 | 14 | Anciennes bases | inventorier WORKFLOW, puis archiver les doublons | aucun |
+
+## 7. Plan de tri proposé le 13/12/2026 (en attente du « oui » d'Aurélien)
+
+Dossier complet : artifact « Dossier de décision — formations, évaluations, Airtable ».
+
+- **Sections** : `1 Avant` (A-01 enrichie, A-02, 1️⃣ Pré-inscription, Google Agenda) ·
+  `2 Pendant` (A-11 ; A-07 devient une tâche YEBA Center) · `3 Après` (A-03, **A-12 à froid J+60**) ·
+  `4 Argent & veille` (A-04, A-09 → YEBA Center « À valider » ; A-10, C-01, C-03 → selon décision Indy ;
+  A-08 → n8n ; « Mail transféré » arrêtée puis refaite sur n8n + modèle UE ; C-02 archivée, jamais activée).
+- **A-12 à froid** : déclencheur planifié **le lundi** (4-5 exécutions/mois au lieu de 30) qui cherche
+  les INSCRIPTIONS dont « Date à froid » (fin + 60 j) est passée et « Froid envoyé » décochée ; texte
+  exact d'Aurélien (tutoiement) + lien cliquable + QR PNG en pièce jointe + mention RGPD art. 13/21.
+  Un seul canal : désactiver alors la relance à froid de YEBA Center.
+- **Inscription** en deux temps (nom + e-mail → formulaire coordonnées ; formulaire validé → pack
+  A-01 enrichi : livret, droit à l'image en consentement séparé non pré-coché). Jamais d'envoi du pack
+  sur simple saisie du nom (risque d'adresse erronée = violation de données, art. 33).
+- **Quota** : ~25 exécutions par session de 8 → le plan gratuit tient ~3 sessions/mois.
