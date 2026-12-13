@@ -1,0 +1,130 @@
+/* Jeu-quiz YEBA — charte : bleu #1B3A6B, or #C9AB4C, noir #121212, blanc. Or jamais en texte sur blanc. */
+.jeu { --j-fond: #0b1830; --j-or: #c9ab4c; --j-or-clair: #f2d98a; --j-bleu: #1b3a6b; --j-bleu-vif: #2b5aa0; --j-neon: #7fb2ff;
+  background: radial-gradient(ellipse at 50% 0%, #1d3d70 0%, var(--j-fond) 55%, #060d1b 100%); color: #fff; }
+.sr-seul { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Avatars : tuile arrondie, anneau or, emblème au trait */
+.avatar { display: inline-grid; place-items: center; border-radius: 28%; flex: none; box-shadow: inset 0 0 0 2px rgba(201, 171, 76, 0.85), 0 4px 14px rgba(0, 0, 0, 0.35); }
+.avatar.vide { background: rgba(255, 255, 255, 0.08); color: #c3cbd8; font: 800 1.4rem Montserrat, sans-serif; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25); }
+.avatar.t-or { background: linear-gradient(145deg, #e3c870, #a8892f); color: #121212; }
+.avatar.t-bleu { background: linear-gradient(145deg, #2b5aa0, #1b3a6b); color: #fff; }
+.avatar.t-neon { background: linear-gradient(145deg, #0c1f3d, #12305e); color: #7fb2ff; box-shadow: inset 0 0 0 2px #7fb2ff, 0 0 16px rgba(127, 178, 255, 0.45); }
+.avatar.t-blanc { background: linear-gradient(145deg, #ffffff, #dfe6f2); color: #1b3a6b; }
+.avatar.t-nuit { background: linear-gradient(145deg, #1a1a1a, #000); color: #c9ab4c; }
+
+/* Choix d'avatar (téléphone) */
+.grille-avatars { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 14px 0; width: 100%; }
+.grille-avatars button { background: none; border: 2px solid transparent; border-radius: 16px; padding: 4px; min-height: 60px; min-width: 0; display: grid; place-items: center; cursor: pointer; }
+.grille-avatars button > * { max-width: 100%; }
+.grille-avatars button[aria-checked='true'] { border-color: var(--j-or, #c9ab4c); background: rgba(201, 171, 76, 0.15); }
+.grille-avatars button:disabled { opacity: 0.25; cursor: not-allowed; }
+.chrono-avatar { font: 800 2rem Montserrat, sans-serif; color: #c9ab4c; text-align: center; }
+.chrono-avatar.urgent { color: #ff8a8a; }
+
+/* Compte à rebours */
+.compte { display: grid; place-items: center; min-height: 60vh; }
+.compte-chiffre { font: 800 clamp(120px, 28vw, 320px)/1 Montserrat, sans-serif; color: #fff; text-shadow: 0 0 40px rgba(127, 178, 255, 0.6); animation: compte-pop 1s ease-out both; }
+.compte-chiffre.go { color: var(--j-or, #c9ab4c); font-size: clamp(64px, 14vw, 200px); text-shadow: 0 0 50px rgba(201, 171, 76, 0.7); letter-spacing: 2px; }
+@keyframes compte-pop { 0% { transform: scale(2.2); opacity: 0; } 25% { transform: scale(1); opacity: 1; } 85% { opacity: 1; } 100% { transform: scale(0.85); opacity: 0.2; } }
+
+/* Chrono de question */
+.chrono { display: flex; align-items: center; gap: 12px; }
+.chrono-barre { flex: 1; height: 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.chrono-barre div { height: 100%; background: linear-gradient(90deg, #c9ab4c, #f2d98a); transform-origin: left; transition: transform 0.1s linear; }
+.chrono strong { font: 800 1.6rem Montserrat, sans-serif; min-width: 2.2ch; text-align: right; }
+.chrono.grand .chrono-barre { height: 18px; border-radius: 9px; }
+.chrono.grand strong { font-size: 3.2rem; }
+.chrono.urgent .chrono-barre div { background: linear-gradient(90deg, #ff6b6b, #ffb36b); }
+.chrono.urgent strong { color: #ff8a8a; }
+
+/* Réponses : 4 tuiles aux couleurs de la charte, repérées aussi par une lettre (daltonisme) */
+.tuiles { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.tuile { display: flex; align-items: center; gap: 14px; border-radius: 16px; padding: 18px 20px; min-height: 84px; font: 700 1.15rem/1.3 Inter, sans-serif; text-align: left; border: 2px solid transparent; cursor: pointer; position: relative; overflow: hidden; }
+.tuile .lettre { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font: 800 1.3rem Montserrat, sans-serif; background: rgba(0, 0, 0, 0.22); }
+.tuile.t0 { background: #2b5aa0; color: #fff; }
+.tuile.t1 { background: #c9ab4c; color: #121212; }
+.tuile.t2 { background: #f2f4f8; color: #121212; }
+.tuile.t3 { background: #121212; color: #fff; border-color: #c9ab4c; }
+.tuile.t2 .lettre { background: #1b3a6b; color: #fff; }
+.tuile.t3 .lettre { background: #c9ab4c; color: #121212; }
+.tuile:focus-visible { outline: 4px solid #7fb2ff; outline-offset: 3px; }
+.tuile.estompee { opacity: 0.28; }
+.tuile.bonne { box-shadow: 0 0 0 4px #4ade80, 0 0 28px rgba(74, 222, 128, 0.5); }
+.tuile .remplissage { position: absolute; inset: 0 auto 0 0; background: rgba(255, 255, 255, 0.18); transition: width 0.8s ease-out; pointer-events: none; }
+.tuile .pct { margin-left: auto; font: 800 1.4rem Montserrat, sans-serif; white-space: nowrap; }
+
+/* Joueurs (salle d'attente projetée) */
+.joueurs { display: flex; flex-wrap: wrap; gap: 10px; }
+.joueur { display: flex; align-items: center; gap: 10px; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 14px; padding: 6px 12px 6px 6px; animation: entree 0.4s ease-out both; }
+.joueur strong { font-size: 1.05rem; }
+.joueur small { display: block; color: #c3cbd8; font-size: 0.85rem; }
+.joueur .pastille-co { width: 10px; height: 10px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 8px #4ade80; flex: none; }
+.joueur.hors .pastille-co { background: #8a94a6; box-shadow: none; }
+.joueur.hors { opacity: 0.6; }
+@keyframes entree { from { transform: translateY(8px) scale(0.95); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Plaquettes de mode */
+.plaquettes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.plaquette { text-align: left; border-radius: 16px; padding: 16px 18px; background: rgba(255, 255, 255, 0.06); border: 2px solid rgba(255, 255, 255, 0.18); color: #fff; font: inherit; cursor: pointer; }
+.plaquette strong { display: block; font: 800 1.35rem Montserrat, sans-serif; margin-bottom: 4px; }
+.plaquette span { color: #dfe6f2; font-size: 0.98rem; line-height: 1.4; }
+.plaquette[aria-checked='true'] { border-color: #c9ab4c; background: linear-gradient(160deg, rgba(201, 171, 76, 0.22), rgba(201, 171, 76, 0.05)); box-shadow: 0 0 24px rgba(201, 171, 76, 0.35); }
+.plaquette[aria-checked='true'] strong { color: #f2d98a; }
+.plaquette.mortsubite[aria-checked='true'] { border-color: #ff6b6b; box-shadow: 0 0 24px rgba(255, 107, 107, 0.35); background: linear-gradient(160deg, rgba(255, 107, 107, 0.2), rgba(255, 107, 107, 0.04)); }
+.plaquette.mortsubite[aria-checked='true'] strong { color: #ffb3b3; }
+.plaquette:focus-visible { outline: 4px solid #7fb2ff; outline-offset: 3px; }
+
+/* Classement */
+.classement { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.classement li { display: flex; align-items: center; gap: 12px; background: rgba(255, 255, 255, 0.07); border-radius: 12px; padding: 8px 14px; }
+.classement .rang { font: 800 1.3rem Montserrat, sans-serif; width: 2.2ch; color: #c9ab4c; }
+.classement .pts { margin-left: auto; font: 800 1.2rem Montserrat, sans-serif; }
+
+/* Podium */
+.podium { display: flex; align-items: flex-end; justify-content: center; gap: clamp(10px, 3vw, 40px); min-height: 440px; padding-top: 20px; }
+.marche { display: flex; flex-direction: column; align-items: center; gap: 8px; width: clamp(120px, 22vw, 240px); }
+.marche .socle { width: 100%; border-radius: 14px 14px 0 0; display: grid; place-items: center; font: 800 3rem Montserrat, sans-serif; color: rgba(255, 255, 255, 0.85); background: linear-gradient(180deg, #2b5aa0, #1b3a6b); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.2); }
+.marche.m1 .socle { height: 220px; background: linear-gradient(180deg, #e3c870, #a8892f); color: #121212; }
+.marche.m2 .socle { height: 160px; }
+.marche.m3 .socle { height: 110px; }
+.marche.vue > :not(.socle) { animation: monte 0.8s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.podium-nom { font: 800 clamp(1.1rem, 2vw, 1.6rem) Montserrat, sans-serif; text-align: center; overflow-wrap: anywhere; }
+.podium-score { color: #f2d98a; font-weight: 700; font-size: 1.15rem; }
+@keyframes monte { from { transform: translateY(40px) scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Retour de réponse (téléphone) */
+.gain { font: 800 clamp(3rem, 14vw, 5rem) Montserrat, sans-serif; color: #f2d98a; animation: compte-pop 1.6s ease-out both; animation-iteration-count: 1; animation-fill-mode: forwards; }
+.badge-jeu { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 12px; font-weight: 800; font-size: 0.95rem; background: rgba(201, 171, 76, 0.18); color: #f2d98a; border: 1px solid rgba(201, 171, 76, 0.6); }
+.badge-jeu.rouge { background: rgba(255, 107, 107, 0.15); color: #ffb3b3; border-color: rgba(255, 107, 107, 0.6); }
+
+@media (max-width: 700px) {
+  .tuiles { grid-template-columns: 1fr; }
+  .plaquettes { grid-template-columns: 1fr; }
+  .tuile { min-height: 70px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .compte-chiffre, .marche.vue > :not(.socle), .joueur, .gain { animation: none; }
+}
+@media print {
+  .jeu { background: #fff !important; color: #121212 !important; }
+  .ne-pas-imprimer { display: none !important; }
+  .classement li { background: none; border-bottom: 1px solid #ccc; border-radius: 0; color: #121212; }
+  .classement .rang { color: #1b3a6b; }
+}
+
+/* Téléphone : plein écran sombre, contenu centré sur 640 px */
+.apprenant .ecran.jeu { max-width: none; padding-inline: max(20px, calc(50vw - 320px)); color: #fff; }
+.apprenant .ecran.jeu h1, .apprenant .ecran.jeu h2 { color: #fff; }
+.apprenant .ecran.jeu .aide, .apprenant .ecran.jeu .compteur { color: #c3cbd8; }
+.apprenant .ecran.jeu.juste { background: radial-gradient(ellipse at 50% 0%, #14532d 0%, #0b1830 70%); color: #fff; }
+.apprenant .ecran.jeu.faux { background: radial-gradient(ellipse at 50% 0%, #7f1d1d 0%, #0b1830 70%); color: #fff; }
+.apprenant .ecran.jeu.juste h1 { color: #86efac; }
+.apprenant .ecran.jeu.faux h1 { color: #fca5a5; }
+.apprenant .ecran.jeu .bonne { color: #fff; }
+.apprenant .ecran.jeu .or { color: #c9ab4c; }
+.apprenant .ecran.jeu .tuile { width: 100%; }
+
+/* Salle d'attente : tout tient sur un écran projeté (QR et code se réduisent sur les écrans bas) */
+.salle-projetee.jeu .qr-grand { width: min(320px, 100%, 32vh); }
+.salle-projetee.jeu .code { font-size: clamp(2rem, 6vh, 3.2rem); }
+.salle-projetee.jeu .lancer-partie { position: sticky; bottom: -28px; padding: 14px 0 6px; background: linear-gradient(transparent, var(--noir) 40%); }

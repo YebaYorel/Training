@@ -380,6 +380,10 @@ export async function routerPilotage(req, res, url, ip) {
       if (!D.ecouter(r[1], url.searchParams.get('p'), res)) throw erreur(404, 'Salle introuvable.')
       return
     }
+    if ((r = m(/^\/p\/api\/salle\/([A-Za-z0-9]{6})\/avatar$/)) && methode === 'POST') {
+      const b = await lireJson(req, 1024)
+      return json(res, D.choisirAvatar(r[1], String(b.p || ''), b.avatar))
+    }
     if ((r = m(/^\/p\/api\/salle\/([A-Za-z0-9]{6})\/repondre$/)) && methode === 'POST') {
       const b = await lireJson(req, 32 * 1024)
       return json(res, D.repondre(r[1], String(b.p || ''), b.reponse))
@@ -709,7 +713,20 @@ export async function routerPilotage(req, res, url, ip) {
   }
   if ((r = m(/^\/api\/pilotage\/salles\/([A-Z0-9]{6})\/commande$/)) && methode === 'POST') {
     const b = await lireJson(req)
-    return json(res, D.commander(r[1], String(b.action || '')))
+    return json(res, D.commander(r[1], String(b.action || ''), b.valeur))
+  }
+  // Classements des parties de quiz (jeu) : liste, et export CSV pour impression ou archivage
+  if (route === '/parties' && methode === 'GET') {
+    const f = url.searchParams.get('formation')
+    return json(res, db.lister('partie', (x) => !f || x.formation === f).reverse().slice(0, 100))
+  }
+  if ((r = m(/^\/api\/pilotage\/parties\/(par_[A-Za-z0-9_-]{6,30})\.csv$/)) && methode === 'GET') {
+    const pa = db.lire('partie', r[1])
+    if (!pa) throw erreur(404, 'Partie introuvable.')
+    const cel = (v) => { const t = String(v ?? ''); return /^[=+\-@\t\r]/.test(t) ? "'" + t : t } // pas de formule exécutée à l'ouverture dans un tableur
+    const lignes = [['Rang', 'Joueur', 'Points', 'Bonnes réponses', 'Meilleure série'], ...pa.classement.map((c) => [c.rang, cel(c.pseudo), c.score, `${c.bonnes}/${pa.questions}`, c.serieMax])]
+    const csv = '\ufeff' + lignes.map((l) => l.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n')
+    return envoyer(res, 200, csv, 'text/csv; charset=utf-8', { 'Content-Disposition': `attachment; filename="classement-${pa.date.slice(0, 10)}.csv"` })
   }
 
   // Factures

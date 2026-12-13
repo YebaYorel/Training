@@ -141,6 +141,61 @@ test('salle en direct : rejoindre, réponse refusée avant la question, clôture
   assert.equal(fin.statut, 200)
 })
 
+test('jeu-quiz : nom de 25 caractères, avatar définitif, modes, compte à rebours, points, classement exporté', async () => {
+  const { points } = await import('./direct.mjs')
+  assert.equal(points('simple', true, 0, 20000, 1), 1000)
+  assert.equal(points('simple', true, 20000, 20000, 1), 500)
+  assert.equal(points('simple', false, 0, 20000, 0), 0)
+  assert.equal(points('bonus', true, 1000, 20000, 3), 975 + 200 + 200, 'série de 3 (+200) et réponse éclair (+200)')
+  assert.equal(points('mortsubite', true, 0, 20000, 2), 2000 + 200)
+  assert.equal(points('mortsubite', false, 0, 20000, 0), -250)
+
+  const quiz = await appel(`/api/pilotage/formations/${fpa.id}/questionnaires`, { methode: 'POST', corps: { type: 'quiz', questions: [{ libelle: 'Capitale de La Réunion ?', options: ['Saint-Pierre', 'Saint-Denis'], bonne: 1 }, { libelle: '2 + 2 ?', options: ['4', '5'], bonne: 0 }] } })
+  const s = (await appel('/api/pilotage/salles', { methode: 'POST', corps: { questionnaire: quiz.corps.id } })).corps
+  assert.equal(s.jeu, true)
+  const C = s.code
+  const rejoindre = (pseudo) => appel(`/p/api/salle/${C}/rejoindre`, { methode: 'POST', corps: { pseudo }, sansCookie: true })
+  assert.equal((await rejoindre('x'.repeat(26))).statut, 400, 'nom limité à 25 caractères')
+  const a = (await rejoindre('Nathalie E.')).corps
+  const b = (await rejoindre('Le Requin du 974')).corps
+  assert.equal((await rejoindre('nathalie e.')).statut, 409, 'nom déjà pris')
+  assert.equal(a.etat.moi.avatar, null)
+  assert.ok(a.etat.moi.limiteAvatar > Date.now() + 80000, 'chrono de 1 min 30')
+  const avatar = (p, n) => appel(`/p/api/salle/${C}/avatar`, { methode: 'POST', corps: { p, avatar: n }, sansCookie: true })
+  assert.equal((await avatar(a.jeton, 7)).statut, 200)
+  assert.equal((await avatar(a.jeton, 8)).statut, 409, 'avatar définitif')
+  assert.equal((await avatar(b.jeton, 7)).statut, 409, 'avatar déjà pris')
+  assert.equal((await avatar(b.jeton, 30)).statut, 400)
+
+  const cmd = (action, valeur) => appel(`/api/pilotage/salles/${C}/commande`, { methode: 'POST', corps: { action, valeur } })
+  assert.equal((await cmd('mode', 'triche')).statut, 400)
+  assert.equal((await cmd('mode', 'mortsubite')).corps.modeJeu, 'mortsubite')
+  assert.equal((await cmd('chrono', false)).corps.chronoAvatar, false)
+  await cmd('chrono', true) // remis par défaut pour les prochaines parties
+  const lance = (await cmd('lancer')).corps
+  assert.equal(lance.etat, 'compte')
+  assert.ok(lance.participants.every((p) => p.avatar !== null), 'avatar attribué d’office au lancement')
+  assert.equal((await cmd('mode', 'simple')).statut, 409, 'mode figé après le lancement')
+  await new Promise((r) => setTimeout(r, 6300)) // 5, 4, 3, 2, 1, LET'S GO
+  const rep = (p, n) => appel(`/p/api/salle/${C}/repondre`, { methode: 'POST', corps: { p, reponse: n }, sansCookie: true })
+  assert.equal((await rep(a.jeton, 1)).statut, 200)
+  assert.equal((await rep(b.jeton, 0)).statut, 200)
+  const corr = (await cmd('corriger')).corps
+  const [premier, second] = corr.classement
+  assert.equal(premier.pseudo, 'Nathalie E.')
+  assert.ok(premier.score >= 1900, 'mort subite : points doublés')
+  assert.equal(second.score, 0, 'jamais sous zéro')
+  const fin = (await cmd('terminer')).corps
+  assert.equal(fin.etat, 'fin')
+  assert.ok(fin.partie)
+  const csv = await appel(`/api/pilotage/parties/${fin.partie}.csv`)
+  assert.equal(csv.statut, 200)
+  assert.match(csv.corps.toString('utf8'), /Nathalie E\./)
+  const liste = (await appel(`/api/pilotage/parties?formation=${fpa.id}`)).corps
+  assert.equal(liste[0].classement[0].pseudo, 'Nathalie E.')
+  assert.equal(liste[0].mode, 'mortsubite')
+})
+
 test('QR permanent : attente, salle ouverte, questionnaire désigné, jeton falsifié, PNG', async () => {
   const d = await appel(`/api/pilotage/formations/${fpa.id}`)
   const jeton = new URL(d.corps.porte.lien).searchParams.get('f')

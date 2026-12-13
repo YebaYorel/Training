@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CheckCircle2, XCircle, ChevronLeft, ChevronRight, Loader2, Send, Users } from 'lucide-react'
+import { CheckCircle2, XCircle, ChevronLeft, ChevronRight, Loader2, Send, Users, Flame, Zap, Trophy } from 'lucide-react'
 import Chalumeau from './Chalumeau.jsx'
+import { AVATARS, Avatar, Chrono, CompteARebours, MODES_JEU, mmss, nomAvatar, useHorloge } from '../jeu/Jeu.jsx'
+import { confettis } from '../jeu/effets.js'
 import { BarrePublique, Espace, Sessions, Signature } from './Espaces.jsx'
 import './apprenant.css'
 
@@ -167,13 +169,15 @@ function Direct({ codeInitial, onSuite }) {
         <h1>Rejoindre la salle</h1>
         <label htmlFor="code">Code affiché à l’écran</label>
         <input id="code" type="text" inputMode="text" autoCapitalize="characters" autoComplete="off" required pattern="[A-Za-z0-9]{6}" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/[^A-Za-z0-9]/g, ''))} className="grand-code" />
-        <label htmlFor="pseudo">Votre prénom et l’initiale de votre nom</label>
-        <input id="pseudo" type="text" autoFocus={code.length === 6} autoComplete="given-name" required minLength={2} maxLength={40} placeholder="Ex. : Kévin G." value={pseudo} onChange={(e) => setPseudo(e.target.value)} />
+        <label htmlFor="pseudo">Votre nom de joueur</label>
+        <input id="pseudo" type="text" autoFocus={code.length === 6} autoComplete="nickname" required minLength={2} maxLength={25} placeholder="Ex. : Kévin G. ou un pseudo" aria-describedby="pseudo-aide" value={pseudo} onChange={(e) => setPseudo(e.target.value.slice(0, 25))} />
+        <p className="aide" id="pseudo-aide" aria-live="polite">{[...pseudo].length} / 25 caractères. Il s’affichera au classement.</p>
         {erreur && <p className="erreur" role="alert">{erreur}</p>}
         <button className="principal plein">Entrer <ChevronRight /></button>
       </form>
     )
   if (!etat) return <div className="ecran centre"><Loader2 className="tourne" size={48} /></div>
+  if (etat.jeu) return <JeuTelephone etat={etat} code={C} jeton={jeton} repondre={repondre} erreur={erreur} setErreur={setErreur} onSuite={onSuite} />
 
   if (etat.etat === 'attente')
     return <div className="ecran centre sombre"><Users size={56} className="or" aria-hidden /><h1>Vous êtes dans la salle</h1><p aria-live="polite">{etat.participants} participant{etat.participants > 1 ? 's' : ''} connecté{etat.participants > 1 ? 's' : ''}.<br />Le formateur va lancer : regardez votre écran.</p><div className="points" aria-hidden><span /><span /><span /></div></div>
@@ -219,6 +223,136 @@ function Direct({ codeInitial, onSuite }) {
       {erreur && <p className="erreur" role="alert">{erreur}</p>}
     </div>
   )
+}
+
+/* ---------- Jeu-quiz sur le téléphone ---------- */
+function ChoixAvatar({ etat, code, jeton }) {
+  const [choix, setChoix] = useState(null)
+  const [envoi, setEnvoi] = useState(false)
+  const [erreur, setErreur] = useState('')
+  const t = useHorloge(etat.maintenant, 250)
+  const limite = etat.moi.limiteAvatar
+  const reste = limite ? limite - t : null
+  const pris = new Set(etat.avatarsPris || [])
+  const valider = async () => {
+    setEnvoi(true)
+    setErreur('')
+    try {
+      await appel(`/p/api/salle/${code}/avatar`, { p: jeton, avatar: choix })
+    } catch (x) {
+      setErreur(x.message)
+      setChoix(null)
+    }
+    setEnvoi(false)
+  }
+  return (
+    <div className="ecran jeu">
+      <h1 style={{ marginBottom: 4 }}>Choisissez votre avatar</h1>
+      <p style={{ margin: 0 }}>Bonjour <strong>{etat.moi.pseudo}</strong>. Votre choix est définitif.</p>
+      {limite && <p className={'chrono-avatar' + (reste < 20000 ? ' urgent' : '')} role="timer" aria-live={reste < 20000 ? 'assertive' : 'off'}>{mmss(reste)}</p>}
+      {limite && <p className="aide" style={{ textAlign: 'center', marginTop: 0 }}>Passé ce délai, un avatar vous est attribué d’office.</p>}
+      <div className="grille-avatars" role="radiogroup" aria-label="Avatars">
+        {AVATARS.map((_, i) => (
+          <button key={i} type="button" role="radio" aria-checked={choix === i} aria-label={nomAvatar(i) + (pris.has(i) ? ' (déjà pris)' : '')} disabled={pris.has(i) || envoi} onClick={() => setChoix(i)}>
+            <Avatar n={i} taille={52} titre={false} />
+          </button>
+        ))}
+      </div>
+      {erreur && <p className="erreur" role="alert">{erreur}</p>}
+      <button className="principal plein" disabled={choix === null || envoi} onClick={valider}>{envoi ? <Loader2 className="tourne" /> : <CheckCircle2 />} {choix === null ? 'Touchez un avatar' : `Valider « ${nomAvatar(choix)} »`}</button>
+    </div>
+  )
+}
+
+function JeuTelephone({ etat, code, jeton, repondre, erreur, setErreur, onSuite }) {
+  const [envoye, setEnvoye] = useState({})
+  const moi = etat.moi || {}
+  const mode = MODES_JEU.find((m) => m[0] === etat.modeJeu) || MODES_JEU[0]
+  const q = etat.question
+  useEffect(() => { if (etat.etat === 'fin' && moi.rang === 1) confettis(6000) }, [etat.etat, moi.rang])
+  useEffect(() => { if (etat.etat === 'fin' && onSuite) { const t = setTimeout(onSuite, 60000); return () => clearTimeout(t) } }, [etat.etat, onSuite])
+  const entete = (
+    <div className="boutons" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Avatar n={moi.avatar} taille={36} /><strong>{moi.pseudo}</strong></span>
+      <span className="badge-jeu">{(moi.score || 0).toLocaleString('fr-FR')} pts</span>
+    </div>
+  )
+
+  if (etat.etat === 'attente' && moi.avatar === null) return <ChoixAvatar etat={etat} code={code} jeton={jeton} />
+  if (etat.etat === 'attente')
+    return (
+      <div className="ecran centre jeu">
+        <Avatar n={moi.avatar} taille={120} />
+        <h1>{moi.pseudo}</h1>
+        <p className="badge-jeu">Prêt !</p>
+        <p aria-live="polite">Mode <strong>{mode[1]}</strong> : {mode[2]}</p>
+        <p>{etat.participants} joueur{etat.participants > 1 ? 's' : ''} dans la salle. Regardez l’écran : la partie va commencer.</p>
+        <div className="points" aria-hidden><span /><span /><span /></div>
+      </div>
+    )
+  if (etat.etat === 'compte') return <div className="ecran centre jeu"><CompteARebours compteA={etat.compteA} maintenant={etat.maintenant} /></div>
+
+  if (etat.etat === 'question' && q) {
+    const dejaFait = etat.dejaRepondu || envoye[q.numero]
+    return (
+      <div className="ecran jeu">
+        {entete}
+        <p className="compteur" style={{ marginTop: 12 }}>Question {q.numero} / {q.total}</p>
+        <Chrono ouverteA={etat.ouverteA} duree={q.duree} maintenant={etat.maintenant} />
+        <h2 style={{ margin: '14px 0' }}>{q.libelle}</h2>
+        {dejaFait ? (
+          <div className="centre"><CheckCircle2 size={56} className="ok" aria-hidden /><p aria-live="polite">Réponse envoyée. Verdict à la fin du chrono…</p></div>
+        ) : (
+          <div className="tuiles">
+            {q.options.map((o, i) => (
+              <button key={i} type="button" className={`tuile t${i % 4}`} onClick={async () => { setErreur(''); if (await repondre(i)) setEnvoye((x) => ({ ...x, [q.numero]: true })) }}>
+                <span className="lettre">{String.fromCharCode(65 + i)}</span> {o}
+              </button>
+            ))}
+          </div>
+        )}
+        {erreur && <p className="erreur" role="alert">{erreur}</p>}
+      </div>
+    )
+  }
+
+  if (etat.etat === 'correction' && q) {
+    const d = moi.dernier
+    const bon = etat.correction?.bonne
+    const juste = d?.juste
+    return (
+      <div className={'ecran centre jeu ' + (d ? (juste ? 'juste' : 'faux') : '')}>
+        {entete}
+        {d && (juste ? <CheckCircle2 size={72} aria-hidden /> : <XCircle size={72} aria-hidden />)}
+        <h1>{!d ? 'Merci !' : juste ? 'Bonne réponse !' : d.repondu ? 'Raté…' : 'Trop tard !'}</h1>
+        {d && <p className="gain" aria-live="polite">{d.gain > 0 ? '+' : ''}{d.gain.toLocaleString('fr-FR')}</p>}
+        <div className="boutons" style={{ justifyContent: 'center' }}>
+          {d?.serie > 1 && <span className="badge-jeu"><Flame size={16} aria-hidden /> Série de {d.serie}</span>}
+          {d?.eclair && etat.modeJeu === 'bonus' && <span className="badge-jeu"><Zap size={16} aria-hidden /> Réponse éclair</span>}
+          {d && !juste && d.repondu && etat.modeJeu === 'mortsubite' && <span className="badge-jeu rouge">Mort subite : points retirés</span>}
+        </div>
+        {bon !== null && bon !== undefined && <p className="bonne">La réponse : <strong>{q.options[bon]}</strong></p>}
+        {etat.correction?.explication && <p>{etat.correction.explication}</p>}
+        <p style={{ fontSize: '1.2rem' }}><Trophy size={18} aria-hidden style={{ verticalAlign: '-3px' }} /> Vous êtes <strong>{moi.rang}{moi.rang === 1 ? 'er' : 'e'}</strong> sur {etat.participants}</p>
+      </div>
+    )
+  }
+
+  if (etat.etat === 'fin')
+    return (
+      <div className="ecran centre jeu">
+        <Trophy size={64} className="or" aria-hidden />
+        <h1>{moi.rang === 1 ? 'Victoire !' : moi.rang <= 3 ? 'Sur le podium !' : 'Partie terminée'}</h1>
+        <Avatar n={moi.avatar} taille={96} />
+        <p style={{ fontSize: '1.4rem' }}><strong>{moi.rang}{moi.rang === 1 ? 'er' : 'e'}</strong> sur {etat.participants} · {(moi.score || 0).toLocaleString('fr-FR')} pts</p>
+        <ol className="classement" style={{ width: '100%', maxWidth: 420 }}>
+          {(etat.podium || []).map((c) => <li key={c.pseudo}><span className="rang">{c.rang}</span><Avatar n={c.avatar} taille={34} /><strong>{c.pseudo}</strong><span className="pts">{c.score.toLocaleString('fr-FR')}</span></li>)}
+        </ol>
+        <p>Regardez l’écran pour le podium. Merci pour votre participation !</p>
+        {onSuite && <button className="principal plein" onClick={onSuite}>Activité suivante <ChevronRight /></button>}
+      </div>
+    )
+  return <div className="ecran centre jeu"><Loader2 className="tourne" size={48} /></div>
 }
 
 /* ---------- QR permanent (collé dans le PowerPoint) ----------
