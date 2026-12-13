@@ -218,7 +218,7 @@ function detailFormation(f) {
     ...f,
     personnes,
     controle: Q.controler(f),
-    questionnaires: db.lister('questionnaire', (x) => x.formation === f.id).map((x) => ({ id: x.id, type: x.type, titre: x.titre, reponses: db.lister('reponse', (r) => r.questionnaire === x.id).length, lien: `${URL_PUBLIQUE()}/p/?q=${S.signer('q', x.id, x.type === 'froid' ? 90 : 30)}` })),
+    questionnaires: db.lister('questionnaire', (x) => x.formation === f.id).map((x) => ({ id: x.id, type: x.type, titre: x.titre, reponses: db.lister('reponse', (r) => r.questionnaire === x.id).length, lien: `${URL_PUBLIQUE()}/p/?q=${S.signer('q', x.id, x.type === 'froid' ? 120 : 30)}` })),
     porte: { lien: lienPorteFormation(f), id: f.porte || null, cible: f.porte ? db.lire('questionnaire', f.porte)?.titre || null : null, salle: D.salleOuverte(f.id)?.code || null },
     emargements: db.lister('fichier', (x) => x.formation === f.id && x.categorie === 'emargement').map(({ id, date, demi, empreinte, cree, presents }) => ({ id, date, demi, empreinte, cree, presents: presents || null })),
     seances: db.lister('seance', (x) => x.formation === f.id),
@@ -331,7 +331,7 @@ function ouvrirPorte(jeton) {
   const qst = qid && db.lire('questionnaire', qid)
   if (qst?.ouvert) {
     const fq = db.lire('formation', qst.formation)
-    return { q: S.signer('q', qst.id, qst.type === 'froid' ? 90 : 30), cle: 'q:' + qst.id, titre: qst.titre, marque: !fq?.marqueBlanche }
+    return { q: S.signer('q', qst.id, qst.type === 'froid' ? 120 : 30), cle: 'q:' + qst.id, titre: qst.titre, marque: !fq?.marqueBlanche }
   }
   // Page d'attente : marque YEBA seulement si l'on sait que ce n'est pas une formation en marque blanche
   return { attente: true, titre: formation ? formation.intitule : null, marque: formation ? !formation.marqueBlanche : false }
@@ -623,7 +623,7 @@ export async function routerPilotage(req, res, url, ip) {
     if (!QS.TITRES[b.type]) throw erreur(400, 'Type de questionnaire inconnu.')
     if (b.type === 'quiz' && !(b.questions?.length)) throw erreur(400, 'Le quiz demande des questions (séquençage ou saisie).')
     const qst = QS.creerQuestionnaire(f, b.type, b.questions)
-    const lien = `${URL_PUBLIQUE()}/p/?q=${S.signer('q', qst.id, b.type === 'froid' ? 90 : 30)}`
+    const lien = `${URL_PUBLIQUE()}/p/?q=${S.signer('q', qst.id, b.type === 'froid' ? 120 : 30)}`
     return json(res, { ...qst, lien, qr: await QRCode.toString(lien, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#1B3A6B', light: '#FFFFFF' } }) }, 201)
   }
   if ((r = m(/^\/api\/pilotage\/questionnaires\/(qst_[A-Za-z0-9_-]+)\/(analyse|rapport|besoins)$/)) && methode === 'GET') {
@@ -644,7 +644,7 @@ export async function routerPilotage(req, res, url, ip) {
     const qst = db.lire('questionnaire', r[1])
     const f = qst && db.lire('formation', qst.formation)
     if (!f) throw erreur(404, 'Questionnaire introuvable.')
-    const lien = `${URL_PUBLIQUE()}/p/?q=${S.signer('q', qst.id, qst.type === 'froid' ? 90 : 30)}`
+    const lien = `${URL_PUBLIQUE()}/p/?q=${S.signer('q', qst.id, qst.type === 'froid' ? 120 : 30)}`
     const signatureEnvoi = f.marqueBlanche || SD.sousTraitance(f) ? 'L’équipe pédagogique' : `${SD.organisme().representant || 'Aurélien LUMEKA'} — ${SD.organisme().nom}`
     if (qst.type === 'entreprise' || qst.type === 'financeur') {
       // Un seul destinataire : le responsable du client, ou le financeur (adresse à compléter dans « À valider » si inconnue)
@@ -664,7 +664,7 @@ export async function routerPilotage(req, res, url, ip) {
       ENV.preparer({
         type: 'questionnaire-' + qst.type,
         objet: `${QS.TITRES[qst.type]} — ${f.intitule}`,
-        corps: `${ENV.formuleAppel({ nom: pe.nom.split(' ')[0] })}\n\n${qst.type === 'froid' ? 'Il y a un mois, vous suiviez la formation « ' + f.intitule + ' ». Comment cela se passe-t-il depuis ? Vos réponses (5 minutes) nous aident à améliorer nos formations.' : 'Afin de préparer au mieux la formation « ' + f.intitule + ' » et de l’adapter à vos besoins, merci de répondre à ce court questionnaire.'}\n\nRépondre : ${lien}\n\nMerci et à bientôt,\n${signatureEnvoi}`,
+        corps: `${ENV.formuleAppel({ nom: pe.nom.split(' ')[0] })}\n\n${qst.type === 'froid' ? 'Il y a deux mois, vous suiviez la formation « ' + f.intitule + ' ». Comment cela se passe-t-il depuis ? Vos réponses (5 minutes) nous aident à améliorer nos formations.' : 'Afin de préparer au mieux la formation « ' + f.intitule + ' » et de l’adapter à vos besoins, merci de répondre à ce court questionnaire.'}\n\nRépondre : ${lien}\n\nMerci et à bientôt,\n${signatureEnvoi}`,
         destinataire: { email: pe.email, nom: pe.nom },
         lien: { module: 'questionnaires', id: qst.id },
       }),

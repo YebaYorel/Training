@@ -1,4 +1,4 @@
-// Questionnaires : positionnement (avant), quiz (pendant, piloté en direct), évaluation à chaud (fin), à froid (J+30).
+// Questionnaires : positionnement (avant), quiz (pendant, piloté en direct), évaluation à chaud (fin), à froid (J+60, deux mois après).
 // Les réponses sont traitées comme un sondage : moyennes, répartitions, taux, NPS, verbatims, points à retravailler.
 // RGPD : minimisation — l'apprenant donne un prénom + initiale (ou rien pour les évaluations anonymes) ;
 // la question handicap ne demande JAMAIS la nature du handicap (donnée de santé, RGPD art. 9) : oui / non seulement.
@@ -22,20 +22,25 @@ export function modelePositionnement(f) {
   ]
 }
 
+/**
+ * Évaluation à chaud — volontairement courte (9 questions, ≈ 2 minutes), sur téléphone via le QR du dernier jour.
+ * Couvre ce que demandent Qualiopi (RNQ 2 : satisfaction publiée ; 11 : perception de l'atteinte des objectifs ;
+ * 26 : accessibilité ; 30 : appréciations) et le contrôle de la DEETS, sans question superflue.
+ * L'atteinte réelle des objectifs reste mesurée par la grille critériée et le quiz, pas par ce questionnaire.
+ */
 export function modeleChaud(f) {
   const obj = f.objectifs?.length ? f.objectifs : []
   return [
     q('global', 'echelle', 'Globalement, êtes-vous satisfait(e) de la formation ?', { options: ECHELLE5, indicateur: 'satisfaction' }),
-    ...obj.map((o, i) => q('objectif_' + i, 'echelle', `Cet objectif est-il atteint pour vous ? — ${o}`, { options: ECHELLE5, objectif: i, indicateur: 'objectifs' })),
-    q('animation', 'echelle', 'Qualité de l’animation (clarté, exemples, écoute)', { options: ECHELLE5 }),
+    q('objectifs', 'echelle', 'Les objectifs annoncés au début de la formation sont-ils atteints pour vous ?', { options: ECHELLE5, objectif: 'ensemble', indicateur: 'objectifs' }),
+    ...(obj.length ? [q('retravailler', 'multi', 'Un objectif que vous aimeriez retravailler ? (facultatif)', { options: [...obj, 'Aucun, tout est clair'], facultatif: true })] : []),
+    q('animation', 'echelle', 'Animation et supports (clarté, exemples, PowerPoint, ressource remise)', { options: ECHELLE5 }),
     q('rythme', 'choix', 'Le rythme était…', { options: ['Trop lent', 'Adapté', 'Trop rapide'] }),
-    q('supports', 'echelle', 'Qualité des supports et exercices', { options: ECHELLE5 }),
-    q('organisation', 'echelle', 'Organisation, accueil, salle ou connexion', { options: ECHELLE5 }),
+    q('organisation', 'echelle', 'Organisation, lieu, accueil et accessibilité', { options: ECHELLE5 }),
     q('utilite', 'echelle', 'Pourrez-vous l’appliquer dans votre travail ?', { options: ECHELLE5 }),
     q('nps', 'nps', 'Recommanderiez-vous cette formation à un collègue ? (0 = jamais, 10 = sans hésiter)', { indicateur: 'recommandation' }),
-    q('plus', 'texte', 'Ce qui vous a le plus servi', { facultatif: true }),
-    q('ameliorer', 'texte', 'Ce qu’il faudrait améliorer', { facultatif: true }),
-    q('temoignage', 'texte', 'Un mot sur la formation pour les futurs stagiaires', { facultatif: true }),
+    q('ameliorer', 'texte', 'Une chose à améliorer ?', { facultatif: true }),
+    q('temoignage', 'texte', 'Un mot pour les futurs stagiaires', { facultatif: true }),
     q('publication', 'oui_non', 'J’accepte que ce mot soit publié sur le site, signé de mon prénom et de l’initiale de mon nom (retrait possible à tout moment).', { consentement: true }),
   ]
 }
@@ -51,7 +56,7 @@ export function modeleFroid(f) {
     q('confiance', 'echelle', 'Comment vous sentez-vous aujourd’hui face à ce sujet ?', { options: ['Perdu(e)', 'Hésitant(e)', 'Correct', 'À l’aise', 'Très à l’aise'] }),
     q('complement', 'texte', 'Avez-vous besoin d’un complément ? Lequel ?', { facultatif: true }),
     q('nps', 'nps', 'Recommanderiez-vous cette formation à un collègue ?', { indicateur: 'recommandation' }),
-    q('temoignage', 'texte', 'Votre témoignage, un mois après', { facultatif: true }),
+    q('temoignage', 'texte', 'Votre témoignage, deux mois après', { facultatif: true }),
     q('publication', 'oui_non', 'J’accepte que ce témoignage soit publié sur le site, signé de mon prénom et de l’initiale de mon nom (retrait possible à tout moment).', { consentement: true }),
   ]
 }
@@ -94,7 +99,7 @@ export function normaliserQuiz(questions = []) {
   }))
 }
 
-export const TITRES = { positionnement: 'Questionnaire de positionnement', quiz: 'Quiz', chaud: 'Évaluation à chaud', froid: 'Évaluation à froid (J+30)', entreprise: 'Appréciation de l’entreprise', financeur: 'Appréciation du financeur' }
+export const TITRES = { positionnement: 'Questionnaire de positionnement', quiz: 'Quiz', chaud: 'Évaluation à chaud', froid: 'Évaluation à froid (J+60)', entreprise: 'Appréciation de l’entreprise', financeur: 'Appréciation du financeur' }
 const MODELES = { positionnement: modelePositionnement, chaud: modeleChaud, froid: modeleFroid, entreprise: modeleEntreprise, financeur: modeleFinanceur }
 
 export function creerQuestionnaire(formation, type, questions) {

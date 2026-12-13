@@ -180,7 +180,7 @@ const TYPES_Q = [
   ['positionnement', 'Positionnement', 'Avant la formation : besoins, niveau, aménagements (RNQ 8, 10, 26)'],
   ['quiz', 'Quiz', 'Évaluation des acquis, en direct sur les téléphones (RNQ 11)'],
   ['chaud', 'Évaluation à chaud', 'Dernier jour, en salle avec le QR code (RNQ 30)'],
-  ['froid', 'Évaluation à froid', 'J+30, envoyée par e-mail avec un lien (RNQ 11, 30)'],
+  ['froid', 'Évaluation à froid', 'J+60 (deux mois après), envoyée par e-mail avec un lien et un QR code (RNQ 11, 30)'],
   ['entreprise', 'Appréciation de l’entreprise', 'J+30, au responsable du client : besoin couvert, effets observés (RNQ 30)'],
   ['financeur', 'Appréciation du financeur', 'J+45, à l’OPCO ou au financeur : dossier, délais, facturation (RNQ 30)'],
 ]
@@ -253,7 +253,7 @@ function OngletQuestionnaires({ f, recharger }) {
           <div style={{ textAlign: 'center' }}>
             <img className="qr-grand" style={{ border: '2px solid var(--trait)' }} src={qr.qr ? qrEnImage(qr.qr) : `/api/pilotage/qr?t=${encodeURIComponent(qr.lien)}`} alt="QR code du questionnaire" />
             <p style={{ wordBreak: 'break-all', fontSize: '0.85rem', color: 'var(--gris)' }}>{qr.lien}</p>
-            <p>Lien signé, valable {qr.type === 'froid' ? '90' : '30'} jours. Aucun compte à créer pour les stagiaires.</p>
+            <p>Lien signé, valable {qr.type === 'froid' ? '120' : '30'} jours. Aucun compte à créer pour les stagiaires.</p>
             {qr.lien && <a className="bouton petit" href={qrPng(qr.lien, 'qr-' + qr.type)} download><Download size={16} /> Image PNG</a>}
           </div>
         </Modale>

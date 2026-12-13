@@ -115,7 +115,7 @@ test('évaluation à chaud : lien signé, réponse, analyse, témoignage consent
   const pub = await appel(`/p/api/q/${encodeURIComponent(jeton)}`, { sansCookie: true })
   assert.equal(pub.statut, 200)
   assert.ok(pub.corps.questions.every((x) => x.bonne === undefined), 'aucune bonne réponse exposée')
-  const reponses = { global: 4, objectif_0: 4, objectif_1: 3, animation: 4, rythme: 1, supports: 4, organisation: 4, utilite: 4, nps: 9, temoignage: 'Très concret, merci !', publication: true }
+  const reponses = { global: 4, objectifs: 4, retravailler: [1], animation: 4, rythme: 1, organisation: 4, utilite: 4, nps: 9, temoignage: 'Très concret, merci !', publication: true }
   const env = await appel(`/p/api/q/${encodeURIComponent(jeton)}`, { methode: 'POST', corps: { participant: 'Kévin Goujon', reponses }, sansCookie: true, sansCsrf: true })
   assert.equal(env.statut, 200)
   const falsifie = jeton.slice(0, -2) + (jeton.endsWith('AA') ? 'BB' : 'AA')
