@@ -142,8 +142,8 @@ def contenu(f):
     e += sec('Durée et horaires')
     e.append(tableau(['Élément', 'Détail'], [
         ['Durée', f"{f['jours']} jour{'s' if f['jours'] > 1 else ''} — {f['heures']} heures de formation (7 heures par jour)"],
-        ['Horaires', '08h00 – 12h00 et 13h00 – 17h00'],
-        ['Pauses', 'Deux pauses de 15 minutes, à 10h00 et à 15h00 ; pause méridienne de 12h00 à 13h00'],
+        ['Horaires', '08h00 – 12h00 et 13h00 – 16h00'],
+        ['Pauses', 'Deux pauses de 15 minutes, à 10h00 et à 14h30 ; pause méridienne de 12h00 à 13h00, hors temps de formation'],
         ['Délai d\'accès', '15 jours ouvrés minimum entre l\'inscription et le démarrage'],
         ['Modalité', f"Présentiel — {esc(f['type'] or 'inter ou intra-entreprise')}"],
     ], [1, 3.6]))
@@ -260,7 +260,7 @@ class Doc(BaseDocTemplate):
         c.setFont('A', 7)
         c.setFillColor(GRIS)
         c.drawString(18 * mm, 10 * mm, LEGAL)
-        c.drawString(18 * mm, 6.6 * mm, f"Réf. {self.f['ref']} · Mise à jour du document le : {VERSION}")
+        c.drawString(18 * mm, 6.6 * mm, f"Réf. {self.f['ref']} · Mise à jour du document le : {self.f.get('revision') or VERSION}")
         c.setFont('M-B', 8.5)
         c.setFillColor(BLEU)
         c.drawRightString(w - 18 * mm, 8 * mm, str(doc.page))

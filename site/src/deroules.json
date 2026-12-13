@@ -612,7 +612,7 @@
      [
       "08h00-10h00",
       "2 h",
-      "Comprendre — Ce qu'il y a sous le capot",
+      "Comprendre (O1) — Ce qu'il y a sous le capot",
       "Séquence 0 : « qui a déjà collé un document client dans une IA ? » · Une machine à probabilités, pas une base de connaissances · Les trois limites structurelles : l'invention, la date de connaissance, le biais · Démonstration : la même question, trois outils, trois réponses",
       "-",
       "-"
@@ -628,8 +628,8 @@
      [
       "10h15-12h00",
       "1 h 45",
-      "Bien demander — La méthode des 4 C",
-      "Casquette, Contexte, Cadre, Contrôle · Atelier « Mes 6 demandes métier », sur son propre poste · Relancer plutôt que recommencer : la reprise en 2 temps",
+      "Bien demander (O2) — La méthode des 4 C",
+      "Casquette, Contexte, Cadre, Contrôle · Atelier « Mes 6 demandes métier », sur son propre poste · Relancer plutôt que recommencer · Images et vidéos générées : ce qui engage l'entreprise",
       "-",
       "-"
      ],
@@ -642,15 +642,15 @@
       "-"
      ],
      [
-      "13h00-15h00",
-      "2 h",
-      "Garde-fous — Ce qui ne doit jamais sortir",
-      "Réveil « Vrai ou inventé ? » · Atelier « Le Tri de la Réserve » : 20 cartes, trois bacs · Minimisation (RGPD art. 5) et base légale (art. 6) par l'exemple · Comptes grand public contre comptes professionnels ; anonymiser en trois gestes",
+      "13h00-14h30",
+      "1 h 30",
+      "Garde-fous (O3) — Ce qui ne doit jamais sortir",
+      "Réveil « Vrai ou inventé ? » · « Le Tri de la Réserve » : 20 cartes, trois bacs · Donnée personnelle, sensible, secret d'affaires (RGPD art. 5 et 6) · Compte grand public ou professionnel ? · Anonymiser en 3 gestes",
       "-",
       "-"
      ],
      [
-      "15h00-15h15",
+      "14h30-14h45",
       "15 min",
       "Pause",
       "-",
@@ -658,10 +658,10 @@
       "-"
      ],
      [
-      "15h15-17h00",
-      "1 h 45",
-      "Vérifier — et l'assistant relié à l'entreprise",
-      "Atelier « Les 5 réponses ratées » : le défaut et sa source de vérification · Atelier « Qui voit quoi ? » : 10 cas de droits d'accès · Première fiche de poste « usages IA » ; quiz d'étape",
+      "14h45-16h00",
+      "1 h 15",
+      "Vérifier, tracer (O4)",
+      "Atelier « Les 5 réponses ratées » : un défaut, une source de vérification · Première fiche de poste « usages IA » · Quiz d'étape de 10 questions (non bloquant)",
       "-",
       "-"
      ]
@@ -675,8 +675,8 @@
      [
       "08h00-10h00",
       "2 h",
-      "Deux voies et le parcours métier complet",
-      "Voie américaine (Copilot, Gemini, Claude, ChatGPT) et voie européenne (Le Chat, Dust, Ollama) à parité · Du courriel client au devis ; de la réunion au compte rendu relu ; du tableau à la synthèse · La grille d'arbitrage YEBA",
+      "Le parcours métier (O5, O6)",
+      "Quiz de réactivation · « Qui voit quoi ? » : 10 cas, le sur-partage vient des droits, jamais de l'IA · Trois parcours : du courriel client au devis, de la réunion au compte rendu relu, du tableau brut à la synthèse pour la direction (chiffres recalculés à la main)",
       "-",
       "-"
      ],
@@ -691,8 +691,8 @@
      [
       "10h15-12h00",
       "1 h 45",
-      "Bibliothèque de demandes et assistant personnalisé",
-      "10 demandes documentées et le test du collègue · Les 5 blocs de configuration d'un assistant dédié · Atelier : chacun construit l'assistant de son poste",
+      "Deux voies, un besoin (O7)",
+      "Voie américaine (Copilot, Gemini, Claude, ChatGPT) et voie européenne (Le Chat, Dust, Ollama), à parité · Le même compte rendu produit deux fois · La grille d'arbitrage : coût, souveraineté, dépendance, compétence, réversibilité",
       "-",
       "-"
      ],
@@ -705,15 +705,15 @@
       "-"
      ],
      [
-      "13h00-15h00",
-      "2 h",
-      "Tableaux et gouvernance",
-      "Atelier « Les 4 erreurs cachées » : un chiffre qui part à la direction est recalculé à la main · RGPD art. 28 : l'éditeur d'IA sous-traitant ; localisation et transferts hors UE · IA Act art. 4 et art. 50 ; les trois mesures de gouvernance",
+      "13h00-14h30",
+      "1 h 30",
+      "De la demande à l'assistant (O8)",
+      "5 demandes documentées (objectif, limite, contrôle humain) et test du collègue · Les 5 blocs d'un assistant · Chacun construit l'assistant de son poste",
       "-",
       "-"
      ],
      [
-      "15h00-15h15",
+      "14h30-14h45",
       "15 min",
       "Pause",
       "-",
@@ -721,10 +721,10 @@
       "-"
      ],
      [
-      "15h15-17h00",
-      "1 h 45",
-      "Restitution et évaluation",
-      "Présentation de l'assistant en 3 minutes, limites énoncées · Mise en situation notée sur la grille ; quiz de 10 questions (seuil 7/10) · Fiche de poste « usages IA » et plan d'action à 30 jours signés",
+      "14h45-16h00",
+      "1 h 15",
+      "Gouvernance, preuve (O9, O10)",
+      "Éditeur sous-traitant (RGPD art. 28) et localisation des données · IA Act art. 4 et 50 : deux mentions, trois mesures · Assistant présenté en 2 minutes · Quiz final (seuil 7/10) · Fiche de poste « usages IA » et plan d'action à 30 jours signés",
       "-",
       "-"
      ]

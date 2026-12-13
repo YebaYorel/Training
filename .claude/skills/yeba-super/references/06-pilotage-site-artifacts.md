@@ -156,7 +156,11 @@ par jour dans Airtable.
   aucune image externe, mentions NDA « ne vaut pas agrément de l’État » et Qualiopi « actions de
   formation ». Le modèle d’Anthony SCHERMANN (dossier Drive « Génération 88 ») reste à part, intact.
 - Ne jamais inventer de programme : **aucune fiche soft skills** au catalogue (présentées « sur demande ») ;
-  durée de FOR-0011 incohérente (titre 3 j, fiche 2 j) en attente d’Aurélien.
+  FOR-0011 = 2 jours / 14 h, définitif (Aurélien, 13/12/2026) : ne plus reposer la question.
+- Horaire classique YEBA = celui de la fiche Airtable : 08h00–12h00 / 13h00–16h00, pauses de 15 min à
+  10h00 et 14h30 incluses, déjeuner 12h00–13h00 hors temps de formation, soit 7 h par jour.
+- Les programmes PDF publics (`site/scripts/documents-pdf`) lisent un export Airtable local
+  (`site/airtable/fiches-*.json`, ignoré par Git) : le régénérer avant toute republication.
 - Artifacts ajoutés au dossier « YEBA — mes outils » : aperçu du site (`npm run apercu`, fichier
   unique) et rapport du 11 décembre (comparatif Dendreo / Digiforma / SoWeSign, SEO, IFA).
 - IFA répond par mots-clés (aucun modèle d’IA) ; toute évolution vers une IA générative → modèle

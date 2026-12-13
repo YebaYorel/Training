@@ -78,6 +78,7 @@ et l'appel à copier. Chaque agent produit une **proposition** ; aucun n'envoie.
 - Certificat de réalisation : modèle de l'arrêté du 21 décembre 2018, décliné par chaque OPCO à ses couleurs. Piste
   retenue : importer le modèle officiel de chaque OPCO (PDF à remplir) plutôt que le redessiner. Liste des OPCO à
   donner par Aurélien.
-- Durées incohérentes au catalogue, en attente de la réponse d'Aurélien :
-  FOR-0011 « IA générative au travail » (titre « 3 jours », fiche 2 jours / 14 h, déroulé 15 h) ;
+- FOR-0011 « IA générative au travail » : **2 jours / 14 h, tranché par Aurélien le 13/12/2026** ; site,
+  déroulé et programme PDF alignés sur la fiche Airtable (08h00–12h00 / 13h00–16h00).
+- Durées encore incohérentes, en attente de la réponse d'Aurélien :
   FOR-0014 « Séminaire dirigeants IA » et FOR-0015 « IA souveraine » (fiche 14 h, déroulé 14 h 30, programme 16 h).

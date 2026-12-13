@@ -1,7 +1,7 @@
 """Lecture des fiches du CATALOGUE Airtable et mise en forme commune aux programmes et aux livrets.
 
 Règle du dirigeant : une journée = 7 heures de formation, quel que soit le calcul d'Airtable.
-Les horaires (08h00–12h00 / 13h00–17h00, pauses de 10h00 et 15h00) sont ceux des fiches Airtable.
+Les horaires (08h00–12h00 / 13h00–16h00, pauses de 10h00 et 14h30) sont ceux des fiches Airtable.
 Rien n'est modifié dans Airtable : les incohérences relevées sont listées par `incoherences()`.
 """
 import json
@@ -16,7 +16,7 @@ C = {
     'evaluation': 'fld474uBdXZ6UOltS', 'acces': 'fldbsvcmvRBqUysLD', 'adaptations': 'fldADYnLuEBfmqnI9',
     'financements': 'fld0grIzQO2B1Vhlq', 'objectifs': 'fldUTrd3hxOnHY53h', 'programme': 'fld8GlwffOYDcNKMl',
     'inter': 'fldaty410G5hlJmvL', 'intra': 'fldFqIXtNjUWKoZeq', 'materiel': 'fldNPJWYxtO8GBdkC', 'precision': 'fld0dqAPIkUmQIFlc',
-    'domaine': 'fldSIGD4tyrbWRnyn', 'methodes': 'fldNUqS1VCsf2erCm',
+    'domaine': 'fldSIGD4tyrbWRnyn', 'methodes': 'fldNUqS1VCsf2erCm', 'revision': 'fldpNLAhe2tUe5vOt',
 }
 MARQUES_YEBA = ('Catalogue YEBA — marque YEBA obligatoire', 'Client direct — marque YEBA obligatoire')
 HEURES_PAR_JOUR = 7
@@ -69,7 +69,8 @@ def lire_deroule(texte):
             continue
         if re.match(r'^═+\s*RESSOURCES', l):
             break
-        mj = re.match(r'^═+\s*(JOUR|JOURNÉE)\s*(\d)\s*(?:—\s*(.+?))?\s*═+$', l)
+        mj = (re.match(r'^═+\s*(JOUR|JOURNÉE)\s*(\d)\s*(?:—\s*(.+?))?\s*═+$', l)
+              or re.match(r'^(JOUR|JOURNÉE)\s*(\d)\s*—\s*(.+?)\s*$', l))
         if mj:
             nouveau_jour((mj.group(3) or '').strip().capitalize() or None)
             cren = None
@@ -89,9 +90,12 @@ def lire_deroule(texte):
             if jour is None:
                 nouveau_jour(None)
             heure = f'{int(h[0]):02d}h{h[1]}–{int(h[2]):02d}h{h[3]}'
-            pause = bool(re.match(r'^PAUSE', titre, re.I))
+            pause = bool(re.match(r'^(PAUSE|DÉJEUNER)', titre, re.I))
             cren = {'h': heure, 'titre': titre, 'points': [], 'pause': pause}
             jour['creneaux'].append(cren)
+            continue
+        if cren and re.match(r'^Objectifs?\s+\d', l):
+            cren['points'].insert(0, l)
             continue
         if cren and re.match(r'^[•\-]', l):
             cren['points'].append(re.sub(r'^[•\-]\s*', '', l))
@@ -105,44 +109,6 @@ def lire_deroule(texte):
                 tete = tete[0] + tete[1:].lower() if not c['pause'] else tete.capitalize()
                 c['titre'] = tete + (f' — {reste}' if reste else '')
     return jours
-
-
-# FOR-0011 : Airtable indique 14 heures (2 jours) alors que le programme Airtable décrit 3 jours.
-# Les documents suivent la durée Airtable ; ce déroulé condense les 3 jours en 2 sans retirer d'objectif.
-DEROULE_FOR_0011 = [
-    {'titre': 'Comprendre, demander, protéger', 'creneaux': [
-        {'h': '08h00–10h00', 'titre': 'Comprendre — Ce qu\'il y a sous le capot', 'pause': False, 'points': [
-            'Séquence 0 : « qui a déjà collé un document client dans une IA ? »', 'Une machine à probabilités, pas une base de connaissances',
-            'Les trois limites structurelles : l\'invention, la date de connaissance, le biais', 'Démonstration : la même question, trois outils, trois réponses']},
-        {'h': '10h00–10h15', 'titre': 'Pause', 'pause': True, 'points': []},
-        {'h': '10h15–12h00', 'titre': 'Bien demander — La méthode des 4 C', 'pause': False, 'points': [
-            'Casquette, Contexte, Cadre, Contrôle', 'Atelier « Mes 6 demandes métier », sur son propre poste', 'Relancer plutôt que recommencer : la reprise en 2 temps']},
-        {'h': '12h00–13h00', 'titre': 'Pause méridienne', 'pause': True, 'points': []},
-        {'h': '13h00–15h00', 'titre': 'Garde-fous — Ce qui ne doit jamais sortir', 'pause': False, 'points': [
-            'Réveil « Vrai ou inventé ? »', 'Atelier « Le Tri de la Réserve » : 20 cartes, trois bacs', 'Minimisation (RGPD art. 5) et base légale (art. 6) par l\'exemple',
-            'Comptes grand public contre comptes professionnels ; anonymiser en trois gestes']},
-        {'h': '15h00–15h15', 'titre': 'Pause', 'pause': True, 'points': []},
-        {'h': '15h15–17h00', 'titre': 'Vérifier — et l\'assistant relié à l\'entreprise', 'pause': False, 'points': [
-            'Atelier « Les 5 réponses ratées » : le défaut et sa source de vérification', 'Atelier « Qui voit quoi ? » : 10 cas de droits d\'accès',
-            'Première fiche de poste « usages IA » ; quiz d\'étape']},
-    ]},
-    {'titre': 'Produire, automatiser, prouver', 'creneaux': [
-        {'h': '08h00–10h00', 'titre': 'Deux voies et le parcours métier complet', 'pause': False, 'points': [
-            'Voie américaine (Copilot, Gemini, Claude, ChatGPT) et voie européenne (Le Chat, Dust, Ollama) à parité',
-            'Du courriel client au devis ; de la réunion au compte rendu relu ; du tableau à la synthèse', 'La grille d\'arbitrage YEBA']},
-        {'h': '10h00–10h15', 'titre': 'Pause', 'pause': True, 'points': []},
-        {'h': '10h15–12h00', 'titre': 'Bibliothèque de demandes et assistant personnalisé', 'pause': False, 'points': [
-            '10 demandes documentées et le test du collègue', 'Les 5 blocs de configuration d\'un assistant dédié', 'Atelier : chacun construit l\'assistant de son poste']},
-        {'h': '12h00–13h00', 'titre': 'Pause méridienne', 'pause': True, 'points': []},
-        {'h': '13h00–15h00', 'titre': 'Tableaux et gouvernance', 'pause': False, 'points': [
-            'Atelier « Les 4 erreurs cachées » : un chiffre qui part à la direction est recalculé à la main',
-            'RGPD art. 28 : l\'éditeur d\'IA sous-traitant ; localisation et transferts hors UE', 'IA Act art. 4 et art. 50 ; les trois mesures de gouvernance']},
-        {'h': '15h00–15h15', 'titre': 'Pause', 'pause': True, 'points': []},
-        {'h': '15h15–17h00', 'titre': 'Restitution et évaluation', 'pause': False, 'points': [
-            'Présentation de l\'assistant en 3 minutes, limites énoncées', 'Mise en situation notée sur la grille ; quiz de 10 questions (seuil 7/10)',
-            'Fiche de poste « usages IA » et plan d\'action à 30 jours signés']},
-    ]},
-]
 
 
 def materiel_texte(f):
@@ -166,7 +132,7 @@ def fiches(refs=None):
         heures = f.get(C['heures']) or 0
         jours = max(1, round(heures / HEURES_PAR_JOUR))
         court, promesse = decouper_titre(txt(f.get(C['titre'])))
-        deroule = DEROULE_FOR_0011 if ref == 'FOR-0011' else lire_deroule(txt(f.get(C['programme'])))
+        deroule = lire_deroule(txt(f.get(C['programme'])))
         materiel, materiel_brut = materiel_texte(f)
         out.append({
             'id': r['id'], 'ref': ref, 'statut': statut, 'titre': txt(f.get(C['titre'])), 'nom': court, 'promesse': promesse,
@@ -178,6 +144,8 @@ def fiches(refs=None):
             'objectifs': lire_objectifs(txt(f.get(C['objectifs']))), 'deroule': deroule,
             'inter': f.get(C['inter']), 'intra': f.get(C['intra']), 'materiel': materiel, 'materiel_brut': materiel_brut,
             'programme_brut': txt(f.get(C['programme'])),
+            # Date de dernière révision du programme dans Airtable (JJ/MM/AAAA), sinon la version par défaut du gabarit
+            'revision': '/'.join(reversed(txt(f.get(C['revision']))[:10].split('-'))) if f.get(C['revision']) else None,
         })
     return sorted(out, key=lambda x: x['ref'])
 
@@ -186,11 +154,14 @@ def incoherences(fs):
     """Écarts constatés entre les champs Airtable — signalés au dirigeant, jamais corrigés ici."""
     lignes = []
     for f in fs:
-        jours_prog = len(f['deroule']) if f['ref'] != 'FOR-0011' else 3
+        jours_prog = len(f['deroule'])
         if jours_prog and jours_prog != f['jours']:
             lignes.append(f"{f['ref']} : {f['heures']} h dans Airtable ({f['jours']} j à 7 h), mais le programme Airtable décrit {jours_prog} jour(s).")
-        if re.search(r'\(3 jours\)', f['titre']) and f['jours'] != 3:
-            lignes.append(f"{f['ref']} : le titre annonce « 3 jours », la durée Airtable est de {f['heures']} h.")
+        m = re.search(r'\((\d) jours?\)', f['titre'])
+        if m and int(m.group(1)) != f['jours']:
+            lignes.append(f"{f['ref']} : le titre annonce « {m.group(1)} jours », la durée Airtable est de {f['heures']} h.")
+        if re.search(r'1[57]h00', f['programme_brut']):
+            lignes.append(f"{f['ref']} : le programme Airtable garde des créneaux jusqu'à 17h00 (horaire du catalogue : 08h00–12h00 / 13h00–16h00).")
         if re.search(r'8 heures (de formation )?par journée|16 heures au total|24 heures au total', f['programme_brut']):
             lignes.append(f"{f['ref']} : le texte du programme Airtable mentionne encore « 8 heures par journée ».")
         if re.search(r'4 à (8|10) stagiaires|Effectif : 4', f['public'] + f['programme_brut']):
