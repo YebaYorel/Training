@@ -143,7 +143,7 @@ export function pageFormation({ f, fiche, slug, css, site, entreprise, autres, p
           <dl class="fiche">
             <dt>Public</dt><dd>${echapper(fiche.public || f.public)}</dd>
             <dt>Prérequis</dt><dd>${echapper(fiche.prerequis || 'Aucun.')}</dd>
-            <dt>Durée</dt><dd>${echapper(f.jours)} jour${f.jours > 1 ? 's' : ''}, soit ${echapper(f.heures)} heures de formation (journées de 08h00 à 12h00 et de 13h00 à 17h00, pauses déduites)</dd>
+            <dt>Durée</dt><dd>${echapper(f.jours)} jour${f.jours > 1 ? 's' : ''}, soit ${echapper(f.heures)} heures de formation (journées de 08h00 à 12h00 et de 13h00 à 16h00, pauses de 15 minutes à 10h00 et à 14h30, déjeuner de 12h00 à 13h00)</dd>
             <dt>Effectif</dt><dd>6 participants minimum, 8 au maximum</dd>
             <dt>Modalité</dt><dd>${echapper(methodes)} — en inter-entreprises (salle sur l’île) ou en intra, dans vos locaux</dd>
             ${fiche.materiel ? `<dt>Matériel</dt><dd>${echapper(fiche.materiel)}${fiche.precisionMateriel ? ` — ${echapper(fiche.precisionMateriel)}` : ''}</dd>` : ''}

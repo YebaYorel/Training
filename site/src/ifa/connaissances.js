@@ -210,7 +210,7 @@ const INTENTIONS = [
     mots: ['intra', 'ou se', 'lieu', 'locaux', 'deplac', 'hotel', 'seminaire', 'dans quelle ville', 'distanciel', 'distance', 'visio', 'presentiel', 'en ligne'],
     rep: () => ({ texte: [faq('Intra ou inter'), 'Nous intervenons en présentiel partout à La Réunion, depuis Sainte-Clotilde. Le distanciel se discute au cas par cas.'], suggestions: ['Les tarifs', 'Être rappelé'] }),
   },
-  { id: 'horaires', mots: ['horaire', 'heure de debut', 'pause', 'a quelle heure', 'journee type'], rep: () => ({ texte: ['08h00–12h00 et 13h00–17h00, avec deux pauses incluses à 10h et 15h : 8 heures de formation par jour. Les horaires exacts figurent sur votre convocation.'] }) },
+  { id: 'horaires', mots: ['horaire', 'heure de debut', 'pause', 'a quelle heure', 'journee type'], rep: () => ({ texte: ['08h00–12h00 et 13h00–16h00, avec deux pauses de 15 minutes à 10h00 et 14h30, et le déjeuner de 12h00 à 13h00 : 7 heures de formation par jour. Les horaires exacts figurent sur votre convocation.'] }) },
   {
     id: 'cyclone',
     mots: ['cyclone', 'alerte orange', 'alerte rouge', 'meteo', 'forte pluie'],

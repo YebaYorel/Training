@@ -931,7 +931,7 @@ function DerouleStructure({ d }) {
 
 function Deroule({ texte, refFormation }) {
   const structure = DEROULES[refFormation]
-  if (structure) return <DerouleStructure d={structure} />
+  if (structure?.deroule) return <DerouleStructure d={structure} />
   const { intro, jours } = lireProgramme(texte)
   if (!jours.length) return <p>Programme détaillé sur demande.</p>
   return (
@@ -1130,7 +1130,7 @@ function FicheFormation({ f, onFermer }) {
                   <h4>Délai et modalités d’accès</h4>
                   <Paragraphes texte={f.acces} />
                   <h4>Horaires</h4>
-                  <p>08h00–12h00 / 13h00–17h00, pauses de 10h00 et 15h00, pause méridienne de 12h00 à 13h00 : 7 heures de formation par jour.</p>
+                  <p>08h00–12h00 / 13h00–16h00, pauses de 15 minutes à 10h00 et à 14h30, déjeuner de 12h00 à 13h00 : 7 heures de formation par jour.</p>
                 </>
               )}
               {onglet === 'evaluation' && (
@@ -1650,7 +1650,7 @@ function APropos() {
 /* ---------- Infos pratiques ---------- */
 function Pratique() {
   const cartes = [
-    [Clock, 'Horaires', '08h00–12h00 et 13h00–17h00. Deux pauses incluses, à 10h et 15h.'],
+    [Clock, 'Horaires', '08h00–12h00 et 13h00–16h00. Deux pauses de 15 minutes, à 10h00 et 14h30.'],
     [MapPin, 'Où ?', 'Dans vos locaux (intra), ou en salle de séminaire sur l’île (inter).'],
     [Timer, 'Délai d’accès', '15 jours ouvrés minimum entre l’inscription et le démarrage.'],
     [Accessibility, 'Handicap', 'Un référent handicap étudie avec vous chaque besoin d’aménagement.'],
