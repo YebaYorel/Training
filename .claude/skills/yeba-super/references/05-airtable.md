@@ -120,7 +120,7 @@ Dossier complet : artifact « Dossier de décision — formations, évaluations,
 
 - **Sections** : `1 Avant` (A-01 enrichie, A-02, 1️⃣ Pré-inscription, Google Agenda) ·
   `2 Pendant` (A-11 ; A-07 devient une tâche YEBA Center) · `3 Après` (A-03, **A-12 à froid J+60**) ·
-  `4 Argent & veille` (A-04, A-09 → YEBA Center « À valider » ; A-10, C-01, C-03 → selon décision Indy ;
+  `4 Argent & veille` (A-04, A-09 → YEBA Center « À valider » ; A-10, C-01, C-03 → **décision Indy du 14/12/2026 : « seulement un export CSV »** — Airtable reste la source des factures (A-10, C-01, C-03 conservées, elles n'écrivent qu'à Aurélien) ; Indy reçoit un CSV (`livrables-prives/indy/export_factures_indy.py`, « ; », décimales « , ») importé à la main, aucune API, aucun Make ;
   A-08 → n8n ; « Mail transféré » arrêtée puis refaite sur n8n + modèle UE ; C-02 archivée, jamais activée).
 - **A-12 à froid** : déclencheur planifié **le lundi** (4-5 exécutions/mois au lieu de 30) qui cherche
   les INSCRIPTIONS dont « Date à froid » (fin + 60 j) est passée et « Froid envoyé » décochée ; texte
