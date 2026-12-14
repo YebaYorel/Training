@@ -257,7 +257,7 @@ def contenu(f, sommaire):
                 'Vous pouvez demander l\'explication de votre résultat et le contester auprès du formateur.'])
 
     e += rub('Avis et réclamations')
-    e += puces(['Votre avis compte : questionnaire de satisfaction en fin de formation, puis questionnaire « à froid » à 30 jours (J+30).',
+    e += puces(['Votre avis compte : questionnaire de satisfaction en fin de formation, puis questionnaire « à froid » à deux mois (J+60).',
                 f"Réclamation : oralement au formateur, ou par e-mail à {ENTREPRISE['email']}.",
                 'Accusé de réception sous 48 heures ouvrées, réponse motivée sous 15 jours ouvrés (règlement intérieur, art. 24).',
                 'Chaque avis et chaque réclamation sont analysés pour améliorer nos formations.'])

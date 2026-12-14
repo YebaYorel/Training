@@ -1,10 +1,10 @@
 [
  {
   "ref": "FOR-0002",
-  "heures": 14,
-  "jours": 2,
-  "pages_livret": 24,
-  "programme": "documents/programmes/Programme_FOR-0002_Automatisation-sans-code.pdf"
+  "heures": 35,
+  "jours": 5,
+  "pages_livret": 32,
+  "programme": "documents/programmes/Programme_FOR-0002_Zero-copier-coller.pdf"
  },
  {
   "ref": "FOR-0003",
@@ -82,5 +82,19 @@
   "jours": 2,
   "pages_livret": 24,
   "programme": "documents/programmes/Programme_FOR-0017_Assistant-IA-perso.pdf"
+ },
+ {
+  "ref": "FOR-0020",
+  "heures": 14,
+  "jours": 2,
+  "pages_livret": 24,
+  "programme": "documents/programmes/Programme_FOR-0020_Gerer-les-conflits-au-travail.pdf"
+ },
+ {
+  "ref": "FOR-0021",
+  "heures": 14,
+  "jours": 2,
+  "pages_livret": 24,
+  "programme": "documents/programmes/Programme_FOR-0021_Gerer-son-temps-et-ses-priorites.pdf"
  }
 ]

@@ -9,7 +9,9 @@ import re
 from pathlib import Path
 
 RACINE = Path(__file__).parent.parent.parent
-SOURCE = RACINE / 'airtable' / 'fiches-2026-10-07.json'
+import os
+# Export brut du CATALOGUE Airtable ({records:[{id, fields}]}, champs par identifiant) ; chemin surchargeable.
+SOURCE = Path(os.environ.get('YEBA_FICHES', RACINE / 'airtable' / 'fiches-catalogue.json'))
 C = {
     'ref': 'fldWPKxIdTNSNiK6n', 'titre': 'fld6Xp5Zw0J0XQSh5', 'statut': 'fldcMSEP0XWMPuUdR', 'marque': 'fldpLRGUwDSgGt145',
     'type': 'fldjiurLwibphehvH', 'public': 'fld7CazsUxGR1OxSF', 'heures': 'fldgkIZrOJeDAxT2F', 'prerequis': 'fldIFQ1HzJaBBoykp',
@@ -72,7 +74,7 @@ def lire_deroule(texte):
         mj = (re.match(r'^═+\s*(JOUR|JOURNÉE)\s*(\d)\s*(?:—\s*(.+?))?\s*═+$', l)
               or re.match(r'^(JOUR|JOURNÉE)\s*(\d)\s*—\s*(.+?)\s*$', l))
         if mj:
-            nouveau_jour((mj.group(3) or '').strip().capitalize() or None)
+            nouveau_jour(re.sub(r'\b([oO])(\d)\b', r'O\2', (mj.group(3) or '').strip().capitalize()) or None)
             cren = None
             continue
         mc = re.match(r'^──\s*' + HEURE + r'\s*·\s*(.+?)\s*──$', l) or re.match(r'^(?:J(\d)\s*·\s*)?' + HEURE + r'\s*·\s*(.+)$', l)
@@ -107,6 +109,7 @@ def lire_deroule(texte):
             if t.isupper() or re.match(r'^[A-ZÀ-Ü0-9 \'’«»:\-—,?!.]+$', t.split(' — ')[0]):
                 tete, _, reste = t.partition(' — ')
                 tete = tete[0] + tete[1:].lower() if not c['pause'] else tete.capitalize()
+                tete = re.sub(r'\bo(\d)\b', r'O\1', tete)
                 c['titre'] = tete + (f' — {reste}' if reste else '')
     return jours
 
