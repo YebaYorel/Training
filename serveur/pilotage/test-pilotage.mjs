@@ -108,6 +108,9 @@ test('formations, CRM : Kévin en FPA n’apparaît pas en MUM sans ton accord',
 })
 
 test('évaluation à chaud : lien signé, réponse, analyse, témoignage consenti', async () => {
+  // Évaluation à froid : un seul canal, Airtable (A-12 à J+60) ; YEBA Center ne prépare jamais de doublon
+  const froid = (await appel(`/api/pilotage/formations/${fpa.id}/questionnaires`, { methode: 'POST', corps: { type: 'froid' } })).corps
+  assert.equal((await appel(`/api/pilotage/questionnaires/${froid.id}/envoyer`, { methode: 'POST', corps: {} })).statut, 409, 'pas de doublon avec Airtable A-12')
   const r = await appel(`/api/pilotage/formations/${fpa.id}/questionnaires`, { methode: 'POST', corps: { type: 'chaud' } })
   assert.equal(r.statut, 201)
   assert.match(r.corps.qr, /^<svg/)
@@ -592,6 +595,17 @@ test('documents à lire, signer, remplir : modèles, PDF remplissable, santé re
   assert.equal(rendu.statut, 200)
   assert.equal(rendu.corps.subarray(0, 5).toString(), '%PDF-')
   assert.equal((await PDFDocument.load(rendu.corps)).getForm().getFields().length, 0, 'PDF aplati : plus modifiable')
+
+  // Droit à l'image signé en ligne : le choix met à jour la fiche (le refus s'affiche sur l'émargement)
+  const fim = (await appel(`/api/pilotage/formations/${fpa.id}/formulaires`, { methode: 'POST', corps: { modele: 'image', destinataires: [kevin.id] } })).corps
+  const uim = `/p/api/espace/${je}/formulaire/${fim.id}`
+  const vim = (await appel(uim, { sansCookie: true })).corps
+  assert.match(vim.information, /un refus ne change rien/i, 'information claire avant signature')
+  assert.equal(vim.champs[0].options.length, 3)
+  const sim = await appel(uim, { methode: 'POST', sansCookie: true, sansCsrf: true, corps: { lu: true, nom: 'kevin goujon', valeurs: { autorisation: vim.champs[0].options[0] } } })
+  assert.equal(sim.statut, 201, JSON.stringify(sim.corps))
+  assert.equal(db.lire('personne', kevin.id).image, 'refus', 'refus signé → alerte « ne pas photographier »')
+  assert.equal((await appel(`/api/pilotage/formations/${fpa.id}`)).corps.personnes.find((x) => x.id === kevin.id).image, 'refus')
 })
 
 test('émargement électronique : créneau calculé sur VOS horaires, une signature par demi-journée, refus sans horaires', async () => {

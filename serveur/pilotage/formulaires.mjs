@@ -56,10 +56,20 @@ export const MODELES = {
     ],
   },
   image: {
-    titre: 'Autorisation de droit à l’image',
+    titre: 'Autorisation de droit à l’image (photos et vidéos)',
     action: 'signer',
+    // Consentement (RGPD art. 6-1-a et 7 ; Code civil art. 9) : libre, éclairé, retirable à tout moment.
+    // La réponse signée met à jour la fiche de la personne : un refus s'affiche sur l'émargement.
+    information:
+      'Pendant la formation, des photos et de courtes vidéos peuvent être prises pour garder une trace des activités et, si vous l’acceptez, pour présenter nos formations. ' +
+      'Votre réponse est libre : un refus ne change rien à votre formation, à votre évaluation ni à votre attestation. ' +
+      'Si vous refusez, vous ne serez ni photographié(e) ni filmé(e), ou vous serez rendu(e) méconnaissable. ' +
+      'Votre nom n’est jamais associé à une image publiée sans votre accord écrit séparé. Aucune image n’est utilisée pour entraîner une intelligence artificielle ni modifiée par elle. ' +
+      'Accord valable 3 ans ; vous pouvez le retirer à tout moment par simple message (retrait des publications sous 15 jours, quand c’est techniquement possible). ' +
+      'Les réseaux sociaux (LinkedIn, Instagram, Facebook) sont exploités par des sociétés qui peuvent traiter les données hors de l’Union européenne.',
     champs: [
-      { nom: 'autorisation', libelle: 'J’autorise l’organisme à utiliser des photos ou vidéos où j’apparais, pour sa communication, pendant 3 ans', type: 'choix', options: ['Je refuse', 'J’autorise'], requis: true },
+      { nom: 'autorisation', libelle: 'Votre choix pour les photos et vidéos où vous apparaissez', type: 'choix', options: ['Je refuse : ni photo ni vidéo de moi', 'J’accepte, pour un usage interne seulement (aucune publication)', 'J’accepte, y compris pour la communication (site, réseaux sociaux, plaquettes)'], requis: true },
+      { nom: 'mineur', libelle: 'J’ai moins de 18 ans (l’accord d’un représentant légal est alors nécessaire)', type: 'case' },
     ],
   },
 }
@@ -98,7 +108,7 @@ export async function creer(f, { modele, titre, action, destinataires, echeance,
   } else throw Object.assign(new Error('Choisissez un modèle ou déposez un PDF.'), { code: 400 })
   const pers = [].concat(destinataires || []).filter((id) => (f.apprenants || []).includes(id))
   if (!pers.length) throw Object.assign(new Error('Choisissez au moins un stagiaire de cette formation.'), { code: 400 })
-  const x = enregistrer('formulaire', { id: nouvelId('frm_'), formation: f.id, titre: texte(titre, 160) || base.titre, action: base.action, modele: base.modele || null, rnq: base.rnq || [], champs: base.champs, pdf: base.pdf || null, destinataires: pers, echeance: /^\d{4}-\d{2}-\d{2}$/.test(echeance || '') ? echeance : null, statut: 'ouvert', cree: new Date().toISOString() })
+  const x = enregistrer('formulaire', { id: nouvelId('frm_'), formation: f.id, titre: texte(titre, 160) || base.titre, action: base.action, modele: base.modele || null, rnq: base.rnq || [], information: base.information || null, champs: base.champs, pdf: base.pdf || null, destinataires: pers, echeance: /^\d{4}-\d{2}-\d{2}$/.test(echeance || '') ? echeance : null, statut: 'ouvert', cree: new Date().toISOString() })
   tracer('formulaire.cree', { formulaire: x.id, formation: f.id, action: x.action, destinataires: pers.length }, 'dirigeant')
   return x
 }
@@ -140,6 +150,13 @@ export async function repondre(frm, personne, { valeurs, nom, lu, trace }, { ip 
   if (frm.pdf && lirePdf && stocker) {
     const out = await pdfRempli(frm, await lirePdf(frm.pdf.fichier), personne, v, { date, signe, lu: lu === true })
     resultat = { fichier: stocker(out.octets), empreinte: out.empreinte }
+  }
+  if (frm.modele === 'image') {
+    // Le choix signé devient la consigne affichée partout où l'on photographie (émargement, liste des stagiaires).
+    // Mineur : tant que le représentant légal n'a pas signé, on applique le refus.
+    const choix = v.autorisation || ''
+    const image = v.mineur ? 'refus' : choix.startsWith('Je refuse') ? 'refus' : choix.includes('usage interne') ? 'interne' : choix ? 'accord' : null
+    if (image) modifier('personne', personne.id, (x) => { x.image = image; x.imageDate = new Date().toISOString().slice(0, 10); x.imageSource = 'signature' })
   }
   const r = enregistrer('remplissage', { id: nouvelId('rem_'), formulaire: frm.id, formation: frm.formation, personne: personne.id, valeurs: v, lu: lu === true, signe, date, ip: sha('ip:' + ip).slice(0, 16), navigateur: sha('ua:' + navigateur).slice(0, 16), resultat })
   tracer(frm.action === 'signer' ? 'formulaire.signe' : frm.action === 'lire' ? 'formulaire.lu' : 'formulaire.rempli', { formulaire: frm.id, formation: frm.formation, personne: personne.id, recus: lister('remplissage', (x) => x.formulaire === frm.id).length, attendus: frm.destinataires.length, empreinte: resultat?.empreinte || null }, 'apprenant')
@@ -184,7 +201,7 @@ async function pdfRempli(frm, octets, personne, v, { date, signe, lu }) {
 export function vuePublique(frm, personne) {
   const f = lire('formation', frm.formation)
   const r = reponseDe(frm.id, personne.id)
-  return { titre: frm.titre, action: frm.action, actionLibelle: ACTIONS[frm.action], champs: frm.champs, pdf: !!frm.pdf, echeance: frm.echeance, formation: f?.intitule || '', marque: !(f?.marqueBlanche || f?.type === 'sous-traitance'), fait: !!r, faitLe: r?.date || null, nomAttendu: frm.action === 'signer' ? personne.nom : undefined }
+  return { titre: frm.titre, action: frm.action, actionLibelle: ACTIONS[frm.action], information: frm.information || null, champs: frm.champs, pdf: !!frm.pdf, echeance: frm.echeance, formation: f?.intitule || '', marque: !(f?.marqueBlanche || f?.type === 'sous-traitance'), fait: !!r, faitLe: r?.date || null, nomAttendu: frm.action === 'signer' ? personne.nom : undefined }
 }
 
 /** Suivi pour le dirigeant : qui a fait quoi. */

@@ -74,9 +74,10 @@ function OngletStagiaires({ f, recharger }) {
               <tr key={x.id}><td><strong>{x.nom}</strong></td><td>{x.email || <span className="etiquette orange">à demander</span>}</td><td>{x.entreprise}</td>
                 <td>
                   <select aria-label={'Droit à l’image de ' + x.nom} value={x.image || ''} disabled={occupe} onChange={async (e) => (await agir(() => api.droitImage(x.id, e.target.value || null), e.target.value === 'refus' ? `${x.nom} : PAS de photo ni de vidéo. Signalé sur l’émargement.` : 'Droit à l’image enregistré.')) && recharger()}>
-                    <option value="">Non recueilli</option><option value="accord">Accord signé</option><option value="refus">Refus : ne pas filmer</option>
+                    <option value="">Non recueilli</option><option value="accord">Accord signé (publication possible)</option><option value="interne">Accord usage interne (aucune publication)</option><option value="refus">Refus : ne pas filmer</option>
                   </select>
                   {x.image === 'refus' && <span className="etiquette rouge" style={{ marginLeft: 6 }}><CameraOff size={14} /> pas de photo</span>}
+                  {x.image === 'interne' && <span className="etiquette orange" style={{ marginLeft: 6 }}>ne pas publier</span>}
                 </td>
                 <td><button className="bouton discret petit" aria-label={'Retirer ' + x.nom} onClick={async () => confirm(`Retirer ${x.nom} de cette formation ? (la fiche reste dans les autres formations)`) && (await agir(() => api.desinscrire(f.id, x.id))) && recharger()}><UserMinus size={18} /></button></td></tr>
             ))}</tbody></table>
@@ -117,6 +118,7 @@ function OngletEmargement({ f, recharger }) {
     <section className="carte">
       <div className="carte-titre"><h2><Camera aria-hidden /> Émargement par demi-journée</h2><Loi>RGPD : position GPS retirée des photos</Loi></div>
       {personnes.some((p) => p.image === 'refus') && <div className="alerte rouge" role="alert"><CameraOff aria-hidden /> <strong>Ne pas photographier ni filmer :</strong> {personnes.filter((p) => p.image === 'refus').map((p) => p.nom).join(', ')}. Cadre la feuille d’émargement, pas les visages.</div>}
+      {personnes.some((p) => p.image === 'interne') && <div className="alerte orange">Photos possibles mais <strong>aucune publication</strong> (site, réseaux, plaquettes) pour : {personnes.filter((p) => p.image === 'interne').map((p) => p.nom).join(', ')}.</div>}
       {personnes.some((p) => !p.image) && <div className="alerte orange">Droit à l’image non recueilli pour : {personnes.filter((p) => !p.image).map((p) => p.nom).join(', ')} (onglet Stagiaires). Sans accord signé, pas de photo ni de vidéo d’eux.</div>}
       <p style={{ color: 'var(--gris)' }}>Deux façons d’émarger, au choix : <strong>chaque stagiaire signe sur son téléphone</strong> (son espace personnel, lien dans l’onglet « À faire faire »), ou tu <strong>photographies la feuille papier</strong>. Sur téléphone, le bouton ouvre l’appareil photo. Une capture d’écran ou un PDF signé conviennent aussi. Chaque fichier reçoit une empreinte numérique horodatée (preuve opposable).</p>
       {personnes.length > 0 && (
@@ -255,7 +257,8 @@ function OngletQuestionnaires({ f, recharger }) {
               {q.type !== 'quiz' && <button className={'bouton petit ' + (f.porte.id === q.id ? '' : 'secondaire')} aria-pressed={f.porte.id === q.id} disabled={occupe} onClick={() => viser(f.porte.id === q.id ? null : q.id)}><Radio size={16} /> Via le QR</button>}
               <button className="bouton secondaire petit" onClick={() => navigator.clipboard.writeText(q.lien).then(() => notifier('Lien copié.'))}><Link2 size={16} /> Lien</button>
               {['quiz', 'chaud'].includes(q.type) && <button className="bouton or petit" onClick={() => lancer(q, q.type === 'quiz' ? 'pilote' : 'libre')}><Radio size={16} /> En direct</button>}
-              {['froid', 'positionnement', 'entreprise', 'financeur'].includes(q.type) && <button className="bouton secondaire petit" disabled={occupe} onClick={() => agir(() => api.envoyerQuestionnaire(q.id), (r) => `${r.prepares} e-mail(s) préparé(s) dans « À valider »${r.incomplets ? `, dont ${r.incomplets} sans adresse` : ''}.`)}><Mail size={16} /> Préparer l’envoi</button>}
+              {q.type === 'froid' && <button className="bouton secondaire petit" title="L’e-mail J+60 part d’Airtable (A-12) : colle ce lien dans SESSIONS › « Lien questionnaire à froid (J+60) » et dépose le QR (bouton QR) dans « QR questionnaire à froid (J+60) »." onClick={() => navigator.clipboard.writeText(q.lien).then(() => notifier('Lien copié. Dans Airtable › SESSIONS : colle-le dans « Lien questionnaire à froid (J+60) », puis dépose le QR (bouton QR › télécharger) dans « QR questionnaire à froid (J+60) ». L’e-mail partira seul à J+60.'))}><Mail size={16} /> Pour Airtable (J+60)</button>}
+              {['positionnement', 'entreprise', 'financeur'].includes(q.type) && <button className="bouton secondaire petit" disabled={occupe} onClick={() => agir(() => api.envoyerQuestionnaire(q.id), (r) => `${r.prepares} e-mail(s) préparé(s) dans « À valider »${r.incomplets ? `, dont ${r.incomplets} sans adresse` : ''}.`)}><Mail size={16} /> Préparer l’envoi</button>}
               <button className="bouton secondaire petit" onClick={() => setAnalyse(q)}><BarChart3 size={16} /> Résultats</button>
             </div>
           </div>

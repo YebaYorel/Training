@@ -221,7 +221,7 @@ function detailFormation(f) {
     controle: Q.controler(f),
     // Émargements électroniques des stagiaires (depuis leur téléphone), en plus des photos de feuilles papier
     emargementsE: db.lister('emargementE', (e) => e.formation === f.id, { test: true }).map(({ date, demi, personne, nom, heure }) => ({ date, demi, personne, nom, heure })),
-    questionnaires: db.lister('questionnaire', (x) => x.formation === f.id, { test: true }).map((x) => ({ id: x.id, type: x.type, titre: x.titre, reponses: db.lister('reponse', (r) => r.questionnaire === x.id, { test: true }).length, lien: `${URL_PUBLIQUE()}/p/?q=${S.signer('q', x.id, x.type === 'froid' ? 120 : 30)}` })),
+    questionnaires: db.lister('questionnaire', (x) => x.formation === f.id, { test: true }).map((x) => ({ id: x.id, type: x.type, titre: x.titre, reponses: db.lister('reponse', (r) => r.questionnaire === x.id, { test: true }).length, lien: `${URL_PUBLIQUE()}/p/?q=${S.signer('q', x.id, x.type === 'froid' ? 180 : 30)}` })),
     porte: { lien: lienPorteFormation(f), id: f.porte || null, cible: f.porte ? db.lire('questionnaire', f.porte)?.titre || null : null, salle: D.salleOuverte(f.id)?.code || null },
     emargements: db.lister('fichier', (x) => x.formation === f.id && x.categorie === 'emargement').map(({ id, date, demi, empreinte, cree, presents }) => ({ id, date, demi, empreinte, cree, presents: presents || null })),
     seances: db.lister('seance', (x) => x.formation === f.id),
@@ -334,7 +334,7 @@ function ouvrirPorte(jeton) {
   const qst = qid && db.lire('questionnaire', qid)
   if (qst?.ouvert) {
     const fq = db.lire('formation', qst.formation)
-    return { q: S.signer('q', qst.id, qst.type === 'froid' ? 120 : 30), cle: 'q:' + qst.id, titre: qst.titre, marque: !fq?.marqueBlanche }
+    return { q: S.signer('q', qst.id, qst.type === 'froid' ? 180 : 30), cle: 'q:' + qst.id, titre: qst.titre, marque: !fq?.marqueBlanche }
   }
   // Page d'attente : marque YEBA seulement si l'on sait que ce n'est pas une formation en marque blanche
   return { attente: true, titre: formation ? formation.intitule : null, marque: formation ? !formation.marqueBlanche : false }
@@ -541,7 +541,7 @@ export async function routerPilotage(req, res, url, ip) {
   // Droit à l'image : accord, refus ou non recueilli (le refus est signalé partout où l'on prend des photos)
   if ((r = m(/^\/api\/pilotage\/personnes\/([A-Za-z0-9_-]{3,40})\/image$/)) && methode === 'POST') {
     const b = await lireJson(req, 1024)
-    const v = ['accord', 'refus'].includes(b.image) ? b.image : null
+    const v = ['accord', 'interne', 'refus'].includes(b.image) ? b.image : null
     const p = db.modifier('personne', r[1], (x) => { x.image = v; x.imageDate = v ? new Date().toISOString().slice(0, 10) : null })
     if (!p) throw erreur(404, 'Personne introuvable.')
     db.tracer('personne.droit-image', { personne: p.id, image: v || 'non recueilli' }, 'dirigeant')
@@ -649,7 +649,7 @@ export async function routerPilotage(req, res, url, ip) {
     if (!QS.TITRES[b.type]) throw erreur(400, 'Type de questionnaire inconnu.')
     if (b.type === 'quiz' && !(b.questions?.length)) throw erreur(400, 'Le quiz demande des questions (séquençage ou saisie).')
     const qst = QS.creerQuestionnaire(f, b.type, b.questions)
-    const lien = `${URL_PUBLIQUE()}/p/?q=${S.signer('q', qst.id, b.type === 'froid' ? 120 : 30)}`
+    const lien = `${URL_PUBLIQUE()}/p/?q=${S.signer('q', qst.id, b.type === 'froid' ? 180 : 30)}`
     return json(res, { ...qst, lien, qr: await QRCode.toString(lien, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#1B3A6B', light: '#FFFFFF' } }) }, 201)
   }
   if ((r = m(/^\/api\/pilotage\/questionnaires\/(qst_[A-Za-z0-9_-]+)\/(analyse|rapport|besoins)$/)) && methode === 'GET') {
@@ -671,7 +671,9 @@ export async function routerPilotage(req, res, url, ip) {
     const f = qst && db.lire('formation', qst.formation)
     if (!f) throw erreur(404, 'Questionnaire introuvable.')
     if (f.test) throw erreur(400, 'Session de test : aucun e-mail n’est préparé. Ouvre le lien toi-même pour essayer.')
-    const lien = `${URL_PUBLIQUE()}/p/?q=${S.signer('q', qst.id, qst.type === 'froid' ? 120 : 30)}`
+    // Un seul canal pour l'évaluation à froid : Airtable (automatisation A-12, chaque lundi, J+60). Jamais de doublon.
+    if (qst.type === 'froid') throw erreur(409, 'L’e-mail à froid part tout seul d’Airtable à J+60 (automatisation A-12). Copie le lien et télécharge le QR code, puis dépose-les dans la fiche SESSION d’Airtable.')
+    const lien = `${URL_PUBLIQUE()}/p/?q=${S.signer('q', qst.id, qst.type === 'froid' ? 180 : 30)}`
     const signatureEnvoi = f.marqueBlanche || SD.sousTraitance(f) ? 'L’équipe pédagogique' : `${SD.organisme().representant || 'Aurélien LUMEKA'} — ${SD.organisme().nom}`
     if (qst.type === 'entreprise' || qst.type === 'financeur') {
       // Un seul destinataire : le responsable du client, ou le financeur (adresse à compléter dans « À valider » si inconnue)

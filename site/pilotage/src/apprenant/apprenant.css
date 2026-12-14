@@ -88,3 +88,6 @@
 .apprenant .piege { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 .apprenant p, .apprenant li, .apprenant h1, .apprenant h2 { overflow-wrap: break-word; }
 html[data-contraste='fort'] .apprenant .carte-doc, html[data-contraste='fort'] .apprenant .jours li { border-color: #000; }
+
+/* Texte d'information avant signature (droit à l'image…) : lisible, grands caractères */
+.information-doc { font-size: 1.1rem; line-height: 1.6; background: #F4F6FA; border-left: 4px solid #1B3A6B; padding: 0.9rem 1rem; margin: 0.8rem 0 1.2rem; color: #121212; }

@@ -224,6 +224,7 @@ function DocumentAFaire({ jeton, id, onRetour }) {
       {retour}
       <p className="surtitre">{v.actionLibelle}{v.echeance ? ` — avant le ${dateLongue(v.echeance)}` : ''}</p>
       <h1><ClipboardCheck aria-hidden /> {v.titre}</h1>
+      {v.information && <p className="information-doc">{v.information}</p>}
       {v.pdf && <><div className="actions-doc"><a className="secondaire" href={pdf} target="_blank" rel="noopener" aria-label={`Ouvrir le PDF : ${v.titre} (nouvel onglet)`}><FileText aria-hidden /> Ouvrir le PDF (zoom possible)</a></div><iframe className="apercu-doc" src={pdf} title={`Document : ${v.titre}`} /></>}
       {v.champs.map(champ)}
       {v.action !== 'remplir' && <label className="case-grande"><input type="checkbox" checked={f.lu} onChange={(e) => setF({ ...f, lu: e.target.checked })} required /> <span>J’ai lu (ou écouté) le document.</span></label>}
