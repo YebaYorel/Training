@@ -31,12 +31,13 @@ export function demis(f, date) {
   return out
 }
 
-export const signesDe = (formationId, date, demi) => lister('emargementE', (e) => e.formation === formationId && e.date === date && e.demi === demi)
+export const signesDe = (formationId, date, demi) => lister('emargementE', (e) => e.formation === formationId && e.date === date && e.demi === demi, { test: true })
 
 /** Ce que voit le stagiaire : la ou les demi-journées du jour et s'il a déjà signé. */
 export function etatDuJour(f, personneId, date = aujourdhui(), heure = heureLocale()) {
   const m = min(heure)
-  return demis(f, date).map((x) => ({ demi: x.demi, ouvert: m >= x.de && m <= x.a, signe: signesDe(f.id, date, x.demi).some((e) => e.personne === personneId) }))
+  // Session de l'espace Test : ouverte toute la journée, pour pouvoir essayer à n'importe quelle heure.
+  return demis(f, date).map((x) => ({ demi: x.demi, ouvert: f.test === true || (m >= x.de && m <= x.a), signe: signesDe(f.id, date, x.demi).some((e) => e.personne === personneId) }))
 }
 
 export function emarger(f, personne, { demi, present, trace }, { ip = '', date = aujourdhui(), heure = heureLocale() } = {}) {
@@ -44,11 +45,11 @@ export function emarger(f, personne, { demi, present, trace }, { ip = '', date =
   const creneau = demis(f, date).find((x) => x.demi === demi)
   if (!creneau) throw Object.assign(new Error('Pas d’émargement électronique pour ce créneau aujourd’hui (horaires non renseignés ou pas de formation) : signez la feuille papier.'), { code: 409 })
   const m = min(heure)
-  if (m < creneau.de || m > creneau.a) throw Object.assign(new Error('L’émargement de cette demi-journée n’est pas ouvert à cette heure-ci.'), { code: 409 })
+  if (f.test !== true && (m < creneau.de || m > creneau.a)) throw Object.assign(new Error('L’émargement de cette demi-journée n’est pas ouvert à cette heure-ci.'), { code: 409 })
   if (present !== true) throw Object.assign(new Error('Cochez « je certifie être présent(e) ».'), { code: 400 })
   if (signesDe(f.id, date, demi).some((e) => e.personne === personne.id)) throw Object.assign(new Error('Vous avez déjà émargé pour cette demi-journée.'), { code: 409 })
   const t = /^data:image\/png;base64,[A-Za-z0-9+/=]{100,200000}$/.test(String(trace || '')) ? trace : null
-  const e = enregistrer('emargementE', { id: nouvelId('eme_'), formation: f.id, personne: personne.id, nom: personne.nom, date, demi, heure, trace: t, ip: sha('ip:' + ip).slice(0, 16) })
+  const e = enregistrer('emargementE', { id: nouvelId('eme_'), ...(f.test === true ? { test: true } : {}), formation: f.id, personne: personne.id, nom: personne.nom, date, demi, heure, trace: t, ip: sha('ip:' + ip).slice(0, 16) })
   const attendus = (f.apprenants || []).length
   const signes = signesDe(f.id, date, demi).length
   tracer('emargement.signe', { formation: f.id, personne: personne.id, date, demi, heure, signes, attendus }, 'apprenant')

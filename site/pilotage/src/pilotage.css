@@ -380,3 +380,8 @@ html[data-contraste='fort'] a { text-decoration: underline; }
 .menu-lien { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 10px; color: #fff; text-decoration: none; font-weight: 500; }
 .menu-lien:hover { background: rgba(255, 255, 255, 0.08); }
 .menu-lien:focus-visible { outline: 3px solid var(--or); outline-offset: 2px; }
+
+/* Espace Test */
+.etapes-test{margin:0 0 14px;padding-left:1.4em;line-height:1.6}
+.etapes-test li{margin:6px 0}
+.zone-test{border:2px dashed var(--or);border-radius:14px;padding:16px;margin-top:8px}

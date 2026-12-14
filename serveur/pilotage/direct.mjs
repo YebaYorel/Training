@@ -363,7 +363,7 @@ export function commander(code, action, valeur) {
       for (const p of s.participants.values()) if (Object.keys(p.reponses).length) enregistrerReponse(qst, p.pseudo, p.reponses)
       if (s.jeu && s.participants.size) {
         const c = classement(s)
-        s.partie = enregistrer('partie', { questionnaire: qst.id, formation: qst.formation, titre: qst.titre, mode: s.modeJeu, questions: qst.questions.length, date: new Date().toISOString(), classement: c }).id
+        s.partie = enregistrer('partie', { ...(qst.test === true ? { test: true } : {}), questionnaire: qst.id, formation: qst.formation, titre: qst.titre, mode: s.modeJeu, questions: qst.questions.length, date: new Date().toISOString(), classement: c }).id
       }
       tracer('salle.terminee', { code, questionnaire: qst.id, participants: s.participants.size, partie: s.partie || null }, 'dirigeant')
       diffuser(s)

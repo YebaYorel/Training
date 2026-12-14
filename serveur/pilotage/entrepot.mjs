@@ -69,12 +69,17 @@ export function lire(type, id) {
   return l ? JSON.parse(l.data) : null
 }
 
-export function lister(type, filtre = () => true) {
+/**
+ * Liste les objets d'un type. Les objets de l'espace Test (`test: true`) sont exclus par défaut : ils ne
+ * comptent jamais dans les statistiques, le BPF, Qualiopi ou les avis. `{ test: true }` les inclut, à réserver
+ * aux lectures ciblées sur un identifiant (une formation, un questionnaire).
+ */
+export function lister(type, filtre = () => true, { test = false } = {}) {
   return ouvrir()
     .prepare('SELECT data FROM objets WHERE type = ? ORDER BY cree')
     .all(type)
     .map((l) => JSON.parse(l.data))
-    .filter(filtre)
+    .filter((o) => (test || o.test !== true) && filtre(o))
 }
 
 export function enregistrer(type, objet) {

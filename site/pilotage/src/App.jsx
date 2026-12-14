@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { BookOpenCheck, CalendarCheck2, FileSignature, Mic, Receipt, ScrollText, Send, Settings, ShieldCheck, Users, LogOut, KeyRound, Loader2, Menu, X, ClipboardCheck, Landmark, Inbox, Stethoscope, Bot, Siren, Stamp, MessageSquareQuote, Globe } from 'lucide-react'
+import { BookOpenCheck, CalendarCheck2, FileSignature, Mic, Receipt, ScrollText, Send, Settings, ShieldCheck, Users, LogOut, KeyRound, Loader2, Menu, X, ClipboardCheck, Landmark, Inbox, Stethoscope, Bot, Siren, Stamp, MessageSquareQuote, Globe, FlaskConical } from 'lucide-react'
 import logo from '../../public/media/logo-yeba.png'
 import { api, quandDeconnecte } from './api.js'
 import { Chargement, Erreur, useCharger, useNotifier } from './ui.jsx'
@@ -10,6 +10,7 @@ import Factures from './Factures.jsx'
 import Audits from './Audits.jsx'
 import Sequencage from './Sequencage.jsx'
 import Personnes from './Personnes.jsx'
+import Tester from './Tester.jsx'
 import Reglages from './Reglages.jsx'
 import Journal from './Journal.jsx'
 import Qualite from './Qualite.jsx'
@@ -35,6 +36,7 @@ const MODULES = [
   { cle: 'inscriptions', groupe: 1, titre: 'Inscriptions', icone: Inbox, C: Inscriptions, aide: 'Demandes reçues en ligne pour vos sessions inter.', mots: 'demande candidature formulaire inscription' },
   { cle: 'personnes', groupe: 1, titre: 'Stagiaires', icone: Users, C: Personnes, aide: 'Une fiche par personne formée.', mots: 'apprenant participant personne élève handicap' },
   { cle: 'sequencage', groupe: 1, titre: 'Séquençage', icone: FileSignature, C: Sequencage, aide: 'Le déroulé pédagogique minute par minute.', mots: 'déroulé pédagogie progression objectifs bloom programme' },
+  { cle: 'tester', groupe: 1, titre: 'Tester', icone: FlaskConical, C: Tester, aide: 'Essayez vous-même émargement, quiz et évaluations, sur une session fictive.', mots: 'test essai bac à sable démo émargement quiz jeu évaluation chaud froid' },
   { cle: 'avis', groupe: 1, titre: 'Avis clients', icone: MessageSquareQuote, C: Avis, aide: 'Les avis reçus, affichés sur votre site avec l’accord des personnes.', mots: 'témoignage avis google recommandation site vitrine' },
   { cle: 'audits', groupe: 1, titre: 'Audits & devis', icone: Mic, C: Audits, aide: 'Entretiens clients (RGPD, IA) et devis qui en sortent.', mots: 'audit conseil devis client rgpd ia act enregistrement' },
   { cle: 'factures', groupe: 2, titre: 'Factures', icone: Receipt, C: Factures, aide: 'Factures, avoirs et paiements.', mots: 'facture paiement avoir encaissement opco argent' },

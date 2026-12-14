@@ -106,6 +106,7 @@ export function creerQuestionnaire(formation, type, questions) {
   const qs = MODELES[type] ? MODELES[type](formation) : normaliserQuiz(questions)
   return enregistrer('questionnaire', {
     id: nouvelId('qst_'),
+    ...(formation.test === true ? { test: true } : {}),
     formation: formation.id,
     type,
     titre: `${TITRES[type]} — ${formation.intitule}`,
@@ -137,7 +138,7 @@ export function validerReponses(questionnaire, brut) {
 }
 
 export function enregistrerReponse(questionnaire, participant, reponses) {
-  return enregistrer('reponse', { questionnaire: questionnaire.id, formation: questionnaire.formation, type: questionnaire.type, participant: String(participant || 'Anonyme').slice(0, 60), reponses })
+  return enregistrer('reponse', { ...(questionnaire.test === true ? { test: true } : {}), questionnaire: questionnaire.id, formation: questionnaire.formation, type: questionnaire.type, participant: String(participant || 'Anonyme').slice(0, 60), reponses })
 }
 
 /* ---------- Analyse (façon sondage) ---------- */
@@ -146,7 +147,7 @@ const pct = (n, d) => (d ? Math.round((n / d) * 1000) / 10 : null)
 
 export function analyser(questionnaireId) {
   const qst = lire('questionnaire', questionnaireId)
-  const reps = lister('reponse', (r) => r.questionnaire === questionnaireId)
+  const reps = lister('reponse', (r) => r.questionnaire === questionnaireId, { test: true })
   const n = reps.length
   const questions = qst.questions.map((x) => {
     const vals = reps.map((r) => r.reponses[x.id]).filter((v) => v !== undefined)

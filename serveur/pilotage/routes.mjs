@@ -33,6 +33,7 @@ import * as PC from './parcours.mjs'
 import * as AL from './alertes.mjs'
 import * as RV from './revue.mjs'
 import * as VE from './veille.mjs'
+import * as TEST from './bac-a-sable.mjs'
 
 const E = process.env
 const RACINE_APPLI = resolve(E.PILOTAGE_APPLI || 'dist-pilotage')
@@ -213,12 +214,14 @@ function nettoyerFormation(b, existante = {}) {
 }
 
 function detailFormation(f) {
-  const personnes = (f.apprenants || []).map((id) => db.lire('personne', id)).filter(Boolean).map((p) => ({ id: p.id, nom: p.nom, email: p.email, entreprise: p.entreprise }))
+  const personnes = (f.apprenants || []).map((id) => db.lire('personne', id)).filter(Boolean).map((p) => ({ id: p.id, nom: p.nom, email: p.email, entreprise: p.entreprise, image: p.image || null }))
   return {
     ...f,
     personnes,
     controle: Q.controler(f),
-    questionnaires: db.lister('questionnaire', (x) => x.formation === f.id).map((x) => ({ id: x.id, type: x.type, titre: x.titre, reponses: db.lister('reponse', (r) => r.questionnaire === x.id).length, lien: `${URL_PUBLIQUE()}/p/?q=${S.signer('q', x.id, x.type === 'froid' ? 120 : 30)}` })),
+    // Émargements électroniques des stagiaires (depuis leur téléphone), en plus des photos de feuilles papier
+    emargementsE: db.lister('emargementE', (e) => e.formation === f.id, { test: true }).map(({ date, demi, personne, nom, heure }) => ({ date, demi, personne, nom, heure })),
+    questionnaires: db.lister('questionnaire', (x) => x.formation === f.id, { test: true }).map((x) => ({ id: x.id, type: x.type, titre: x.titre, reponses: db.lister('reponse', (r) => r.questionnaire === x.id, { test: true }).length, lien: `${URL_PUBLIQUE()}/p/?q=${S.signer('q', x.id, x.type === 'froid' ? 120 : 30)}` })),
     porte: { lien: lienPorteFormation(f), id: f.porte || null, cible: f.porte ? db.lire('questionnaire', f.porte)?.titre || null : null, salle: D.salleOuverte(f.id)?.code || null },
     emargements: db.lister('fichier', (x) => x.formation === f.id && x.categorie === 'emargement').map(({ id, date, demi, empreinte, cree, presents }) => ({ id, date, demi, empreinte, cree, presents: presents || null })),
     seances: db.lister('seance', (x) => x.formation === f.id),
@@ -367,7 +370,7 @@ export async function routerPilotage(req, res, url, ip) {
         QS.enregistrerReponse(qst, S.texte(b.participant, 60) || 'Anonyme', v.reponses)
         const cle = Q.piecePourQuestionnaire[qst.type]
         if (cle) db.modifier('formation', qst.formation, (x) => ((x.pieces ||= {})[cle] = { ...(x.pieces[cle] || {}), recu: (x.pieces[cle]?.recu || 0) + 1 }))
-        db.tracer('questionnaire.reponse', { questionnaire: qst.id, formation: qst.formation, titre: qst.titre, recus: db.lister('reponse', (x) => x.questionnaire === qst.id).length, attendus: ['entreprise', 'financeur'].includes(qst.type) ? 0 : (f?.apprenants || []).length }, 'apprenant')
+        db.tracer('questionnaire.reponse', { questionnaire: qst.id, formation: qst.formation, titre: qst.titre, recus: db.lister('reponse', (x) => x.questionnaire === qst.id, { test: true }).length, attendus: ['entreprise', 'financeur'].includes(qst.type) ? 0 : (f?.apprenants || []).length }, 'apprenant')
         return json(res, { ok: true, merci: 'Merci ! Vos réponses sont enregistrées.' })
       }
     }
@@ -522,6 +525,29 @@ export async function routerPilotage(req, res, url, ip) {
     if (methode === 'DELETE') return json(res, { ok: T.supprimerTacheManuelle(id) })
   }
 
+  // Espace Test : session fictive pour essayer émargement, évaluations et quiz (exclue de toutes les statistiques)
+  if (route === '/test' && methode === 'GET') return json(res, { ...TEST.etat(), quiz: TEST.quizDisponibles() })
+  if (route === '/test/session' && methode === 'POST') {
+    const b = await lireJson(req)
+    return json(res, TEST.creer({ debut: S.texte(b.debut, 5), fin: S.texte(b.fin, 5), pauses: S.texte(b.pauses, 120), objectifs: [].concat(b.objectifs || []).map((o) => S.texte(o, 400)), quizDe: b.quizDe ? S.texte(b.quizDe, 40) : null }), 201)
+  }
+  if (route === '/test/session' && methode === 'DELETE') return json(res, TEST.vider())
+  if (route === '/test/espace' && methode === 'POST') {
+    const f = db.lire('formation', TEST.ID_FORMATION)
+    if (!f) throw erreur(404, 'Crée d’abord la session de test.')
+    const lien = lienAcces(f, TEST.ID_STAGIAIRE)
+    return json(res, { lien, qr: await QRCode.toString(lien, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#1B3A6B', light: '#FFFFFF' } }) })
+  }
+  // Droit à l'image : accord, refus ou non recueilli (le refus est signalé partout où l'on prend des photos)
+  if ((r = m(/^\/api\/pilotage\/personnes\/([A-Za-z0-9_-]{3,40})\/image$/)) && methode === 'POST') {
+    const b = await lireJson(req, 1024)
+    const v = ['accord', 'refus'].includes(b.image) ? b.image : null
+    const p = db.modifier('personne', r[1], (x) => { x.image = v; x.imageDate = v ? new Date().toISOString().slice(0, 10) : null })
+    if (!p) throw erreur(404, 'Personne introuvable.')
+    db.tracer('personne.droit-image', { personne: p.id, image: v || 'non recueilli' }, 'dirigeant')
+    return json(res, { image: p.image })
+  }
+
   // Formations
   if (route === '/formations' && methode === 'GET') return json(res, db.lister('formation').map((f) => ({ ...f, controle: Q.controler(f) })))
   if (route === '/formations' && methode === 'POST') {
@@ -644,6 +670,7 @@ export async function routerPilotage(req, res, url, ip) {
     const qst = db.lire('questionnaire', r[1])
     const f = qst && db.lire('formation', qst.formation)
     if (!f) throw erreur(404, 'Questionnaire introuvable.')
+    if (f.test) throw erreur(400, 'Session de test : aucun e-mail n’est préparé. Ouvre le lien toi-même pour essayer.')
     const lien = `${URL_PUBLIQUE()}/p/?q=${S.signer('q', qst.id, qst.type === 'froid' ? 120 : 30)}`
     const signatureEnvoi = f.marqueBlanche || SD.sousTraitance(f) ? 'L’équipe pédagogique' : `${SD.organisme().representant || 'Aurélien LUMEKA'} — ${SD.organisme().nom}`
     if (qst.type === 'entreprise' || qst.type === 'financeur') {

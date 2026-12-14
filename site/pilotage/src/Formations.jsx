@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, Plus, Camera, CheckCircle2, Circle, QrCode, Radio, Mail, BarChart3, Link2, UserPlus, UserMinus, Video, Receipt, ClipboardList, AlertTriangle, ShieldAlert, Trash2, Download } from 'lucide-react'
+import { ArrowLeft, Plus, Camera, CheckCircle2, Circle, QrCode, Radio, Mail, BarChart3, Link2, UserPlus, UserMinus, Video, Receipt, ClipboardList, AlertTriangle, ShieldAlert, Trash2, Download, CameraOff, PenLine } from 'lucide-react'
 import { api, dateFr, qrEnImage, qrPng, qrSvg } from './api.js'
 import { Chargement, Erreur, Modale, Champ, useAction, useCharger, useNotifier, Loi } from './ui.jsx'
 import FormationFiche from './FormationFiche.jsx'
@@ -67,10 +67,17 @@ function OngletStagiaires({ f, recharger }) {
       </section>
       <section className="carte">
         <h2>{f.personnes.length} stagiaire{f.personnes.length > 1 ? 's' : ''}</h2>
+        <p className="aide-texte">Droit à l’image : l’autorisation signée part avec le pack d’accueil. Un refus est un droit (RGPD art. 7, Code civil art. 9) : la personne n’est ni photographiée ni filmée, ou floutée, et rien ne change pour elle.</p>
         {f.personnes.length ? (
-          <table><thead><tr><th>Nom</th><th>E-mail</th><th>Entreprise</th><th></th></tr></thead>
+          <table><thead><tr><th>Nom</th><th>E-mail</th><th>Entreprise</th><th>Photos / vidéos</th><th></th></tr></thead>
             <tbody>{f.personnes.map((x) => (
               <tr key={x.id}><td><strong>{x.nom}</strong></td><td>{x.email || <span className="etiquette orange">à demander</span>}</td><td>{x.entreprise}</td>
+                <td>
+                  <select aria-label={'Droit à l’image de ' + x.nom} value={x.image || ''} disabled={occupe} onChange={async (e) => (await agir(() => api.droitImage(x.id, e.target.value || null), e.target.value === 'refus' ? `${x.nom} : PAS de photo ni de vidéo. Signalé sur l’émargement.` : 'Droit à l’image enregistré.')) && recharger()}>
+                    <option value="">Non recueilli</option><option value="accord">Accord signé</option><option value="refus">Refus : ne pas filmer</option>
+                  </select>
+                  {x.image === 'refus' && <span className="etiquette rouge" style={{ marginLeft: 6 }}><CameraOff size={14} /> pas de photo</span>}
+                </td>
                 <td><button className="bouton discret petit" aria-label={'Retirer ' + x.nom} onClick={async () => confirm(`Retirer ${x.nom} de cette formation ? (la fiche reste dans les autres formations)`) && (await agir(() => api.desinscrire(f.id, x.id))) && recharger()}><UserMinus size={18} /></button></td></tr>
             ))}</tbody></table>
         ) : <p className="vide">Aucun stagiaire inscrit.</p>}
@@ -109,7 +116,9 @@ function OngletEmargement({ f, recharger }) {
   return (
     <section className="carte">
       <div className="carte-titre"><h2><Camera aria-hidden /> Émargement par demi-journée</h2><Loi>RGPD : position GPS retirée des photos</Loi></div>
-      <p style={{ color: 'var(--gris)' }}>Sur téléphone, le bouton ouvre l’appareil photo. Une capture d’écran ou un PDF signé conviennent aussi. Chaque fichier reçoit une empreinte numérique horodatée (preuve opposable).</p>
+      {personnes.some((p) => p.image === 'refus') && <div className="alerte rouge" role="alert"><CameraOff aria-hidden /> <strong>Ne pas photographier ni filmer :</strong> {personnes.filter((p) => p.image === 'refus').map((p) => p.nom).join(', ')}. Cadre la feuille d’émargement, pas les visages.</div>}
+      {personnes.some((p) => !p.image) && <div className="alerte orange">Droit à l’image non recueilli pour : {personnes.filter((p) => !p.image).map((p) => p.nom).join(', ')} (onglet Stagiaires). Sans accord signé, pas de photo ni de vidéo d’eux.</div>}
+      <p style={{ color: 'var(--gris)' }}>Deux façons d’émarger, au choix : <strong>chaque stagiaire signe sur son téléphone</strong> (son espace personnel, lien dans l’onglet « À faire faire »), ou tu <strong>photographies la feuille papier</strong>. Sur téléphone, le bouton ouvre l’appareil photo. Une capture d’écran ou un PDF signé conviennent aussi. Chaque fichier reçoit une empreinte numérique horodatée (preuve opposable).</p>
       {personnes.length > 0 && (
         <fieldset style={{ border: '1px solid var(--trait)', borderRadius: 12, padding: '10px 16px', marginBottom: 16 }}>
           <legend><strong>Qui est présent ?</strong> (décochez les absents avant la photo)</legend>
@@ -130,8 +139,13 @@ function OngletEmargement({ f, recharger }) {
             <td><strong>{dateFr(j.date, { weekday: 'short', day: 'numeric', month: 'short' })}</strong><br /><small>{j.debut || '?'}–{j.fin || '?'}</small></td>
             {['matin', 'apres-midi'].map((demi) => {
               const fichiers = f.emargements.filter((e) => e.date === j.date && (e.demi === demi || e.demi === 'journee'))
+              const signes = (f.emargementsE || []).filter((e) => e.date === j.date && e.demi === demi)
               return (
                 <td key={demi}>
+                  <div style={{ marginBottom: 6 }} title={signes.map((e) => `${e.nom} à ${e.heure}`).join('\n')}>
+                    <span className={'etiquette ' + (personnes.length && signes.length >= personnes.length ? 'vert' : signes.length ? 'orange' : '')}><PenLine size={14} /> {signes.length}/{personnes.length} signé(s) en ligne</span>
+                    {signes.length > 0 && <small style={{ display: 'block', color: 'var(--gris)' }}>{signes.map((e) => `${e.nom} (${e.heure})`).join(', ')}</small>}
+                  </div>
                   {fichiers.map((e) => <a key={e.id} href={`/api/pilotage/fichiers/${e.id}`} target="_blank" rel="noopener noreferrer" className="etiquette vert" style={{ marginRight: 6 }}><CheckCircle2 size={14} /> preuve{e.presents ? ` · ${e.presents.length} présent(s)` : ''}</a>)}
                   <label className="bouton secondaire petit" style={{ display: 'inline-flex' }}>
                     <Camera size={16} /> {fichiers.length ? 'Ajouter' : 'Photographier'}
@@ -348,17 +362,17 @@ const ONGLETS = [
   ['qualiopi', 'Qualiopi'], ['parcours', 'À faire faire'], ['stagiaires', 'Stagiaires'], ['documents', 'Documents'], ['emargement', 'Émargement'], ['questionnaires', 'Questionnaires'], ['distanciel', 'Distanciel'], ['facture', 'Facture'], ['infos', 'Infos'],
 ]
 
-function Detail({ id, onglet: ongletInitial, aller, referentiels }) {
+export function Detail({ id, onglet: ongletInitial, aller, referentiels, test = false }) {
   const f = useCharger(() => api.formation(id), [id])
-  const [onglet, setOnglet] = useState(ongletInitial || 'qualiopi')
+  const [onglet, setOnglet] = useState(ongletInitial || (test ? 'emargement' : 'qualiopi'))
   const [agir, occupe] = useAction()
   if (f.charge && !f.donnees) return <Chargement />
   if (f.erreur) return <Erreur texte={f.erreur} />
   const x = f.donnees
-  const onglets = ONGLETS.filter(([k]) => k !== 'distanciel' || x.modalite !== 'presentiel')
+  const onglets = ONGLETS.filter(([k]) => (k !== 'distanciel' || x.modalite !== 'presentiel') && !(test && ['facture', 'infos', 'qualiopi'].includes(k)))
   return (
     <>
-      <button className="bouton discret" onClick={() => aller('formations')}><ArrowLeft /> Toutes les formations</button>
+      {!test && <button className="bouton discret" onClick={() => aller('formations')}><ArrowLeft /> Toutes les formations</button>}
       <div className="entete">
         <div>
           <h1>{x.intitule}</h1>

@@ -700,6 +700,38 @@ test('avis saisis à la main : publiés sur le site seulement avec consentement,
   assert.equal((await appel(`/api/pilotage/avis/${avec.corps.id}`, { methode: 'DELETE' })).corps.ok, true)
 })
 
+test('espace Test : session fictive exclue de tout, émargement à toute heure, aucun e-mail, remise à zéro', async () => {
+  assert.equal((await appel('/api/pilotage/test/session', { methode: 'POST', corps: {} })).statut, 400, 'horaires jamais devinés')
+  const c = await appel('/api/pilotage/test/session', { methode: 'POST', corps: { debut: '08:00', fin: '16:00', pauses: '10:00-10:15,12:00-13:00,14:30-14:45' } })
+  assert.equal(c.statut, 201)
+  assert.deepEqual(c.corps.questionnaires.map((q) => q.type).sort(), ['chaud', 'froid', 'positionnement', 'quiz'])
+  const toutes = (await appel('/api/pilotage/formations')).corps
+  assert.ok(!toutes.some((f) => f.id === 'for_test'), 'la session de test n’apparaît pas dans les formations')
+  assert.ok(!(await appel('/api/pilotage/personnes')).corps.some((p) => p.id === 'per_test'))
+  // Émargement du « stagiaire test », à n'importe quelle heure
+  const je = new URL((await appel('/api/pilotage/test/espace', { methode: 'POST', corps: {} })).corps.lien).searchParams.get('e')
+  const esp = await appel(`/p/api/espace/${encodeURIComponent(je)}`, { sansCookie: true })
+  assert.ok(esp.corps.emargement.length > 0 && esp.corps.emargement.every((d) => d.ouvert))
+  const sig = await appel(`/p/api/espace/${encodeURIComponent(je)}/emarger`, { methode: 'POST', corps: { demi: esp.corps.emargement[0].demi, present: true }, sansCookie: true, sansCsrf: true })
+  assert.equal(sig.statut, 201)
+  const det = (await appel('/api/pilotage/formations/for_test')).corps
+  assert.equal(det.emargementsE.length, 1, 'la signature en ligne s’affiche dans l’onglet Émargement')
+  // Évaluation à chaud de test : visible dans ses résultats, jamais dans les avis du site
+  const chaud = det.questionnaires.find((q) => q.type === 'chaud')
+  const jq = new URL(chaud.lien).searchParams.get('q')
+  await appel(`/p/api/q/${encodeURIComponent(jq)}`, { methode: 'POST', corps: { participant: 'Stagiaire Test', reponses: { global: 1, objectifs: 1, animation: 1, rythme: 1, organisation: 1, utilite: 1, nps: 0, temoignage: 'TEST à ne jamais publier', publication: true } }, sansCookie: true, sansCsrf: true })
+  assert.equal((await appel(`/api/pilotage/questionnaires/${chaud.id}/analyse`)).corps.repondants, 1)
+  assert.ok(!(await appel('/p/api/site', { sansCookie: true })).corps.temoignages.some((t) => /TEST/.test(t.texte || t.citation || JSON.stringify(t))), 'aucun avis de test publié')
+  assert.equal((await appel(`/api/pilotage/questionnaires/${det.questionnaires.find((q) => q.type === 'froid').id}/envoyer`, { methode: 'POST', corps: {} })).statut, 400, 'aucun e-mail pour la session de test')
+  // Droit à l'image
+  const img = await appel('/api/pilotage/personnes/per_test/image', { methode: 'POST', corps: { image: 'refus' } })
+  assert.equal(img.corps.image, 'refus')
+  assert.equal((await appel('/api/pilotage/formations/for_test')).corps.personnes[0].image, 'refus')
+  // Remise à zéro
+  assert.ok((await appel('/api/pilotage/test/session', { methode: 'DELETE' })).corps.supprimes >= 6)
+  assert.equal((await appel('/api/pilotage/test')).corps.active, false)
+})
+
 test('déconnexion : la session ne vaut plus rien', async () => {
   await appel('/api/pilotage/deconnexion', { methode: 'POST' })
   assert.equal((await appel('/api/pilotage/tableau')).statut, 401)
