@@ -1,5 +1,5 @@
 {
-  "synchronise": "2026-10-07T10:45:39.542Z",
+  "synchronise": "2026-12-14T08:19:44.016Z",
   "documents": [
     {
       "ref": "YEBA-DOC-01",
@@ -135,6 +135,104 @@
         "Clients entreprises",
         "Stagiaires",
         "Financeurs / OPCO"
+      ],
+      "acces": "demande",
+      "page": null
+    },
+    {
+      "ref": "YEBA-DOC-14",
+      "titre": "Procédure de prévention et de traitement des violences, du harcèlement et des discriminations",
+      "pour": [
+        "Stagiaires",
+        "Financeurs / OPCO",
+        "Clients entreprises"
+      ],
+      "acces": "demande",
+      "page": null
+    },
+    {
+      "ref": "YEBA-DOC-19",
+      "titre": "Grille d'analyse du besoin",
+      "pour": [
+        "Clients entreprises",
+        "Financeurs / OPCO",
+        "Stagiaires"
+      ],
+      "acces": "demande",
+      "page": null
+    },
+    {
+      "ref": "YEBA-DOC-20",
+      "titre": "Procédure de positionnement et d'évaluation des acquis à l'entrée",
+      "pour": [
+        "Stagiaires"
+      ],
+      "acces": "demande",
+      "page": null
+    },
+    {
+      "ref": "YEBA-DOC-21",
+      "titre": "Livret d'accueil du stagiaire et modèle de convocation",
+      "pour": [
+        "Stagiaires"
+      ],
+      "acces": "demande",
+      "page": null
+    },
+    {
+      "ref": "YEBA-DOC-22",
+      "titre": "Indicateurs de résultats et méthode de calcul",
+      "pour": [
+        "Public / site internet"
+      ],
+      "acces": "demande",
+      "page": null
+    },
+    {
+      "ref": "YEBA-DOC-23",
+      "titre": "Questionnaires d'appréciation des parties prenantes",
+      "pour": [
+        "Clients entreprises",
+        "Financeurs / OPCO",
+        "Stagiaires"
+      ],
+      "acces": "demande",
+      "page": null
+    },
+    {
+      "ref": "YEBA-DOC-27",
+      "titre": "Engagement des stagiaires et prévention des ruptures de parcours",
+      "pour": [
+        "Clients entreprises",
+        "Stagiaires"
+      ],
+      "acces": "demande",
+      "page": null
+    },
+    {
+      "ref": "YEBA-DOC-28",
+      "titre": "Recueil des besoins d'aménagement et registre des aménagements",
+      "pour": [
+        "Stagiaires"
+      ],
+      "acces": "demande",
+      "page": null
+    },
+    {
+      "ref": "YEBA-DOC-29",
+      "titre": "Feuille d'émargement et suivi de l'effectivité à distance",
+      "pour": [
+        "Financeurs / OPCO",
+        "Stagiaires"
+      ],
+      "acces": "demande",
+      "page": null
+    },
+    {
+      "ref": "YEBA-DOC-30",
+      "titre": "Moyens humains, techniques et ressources pédagogiques",
+      "pour": [
+        "Public / site internet"
       ],
       "acces": "demande",
       "page": null
