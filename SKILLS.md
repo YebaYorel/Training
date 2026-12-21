@@ -65,6 +65,9 @@ les descriptions : un skill peut alors devoir être appelé **par son nom**.
 | `caveman`, `ultracave` | JuliusBrussee/caveman @ `c310c9d` | Apache 2.0 |
 | `task-observer` | rebelytics/one-skill-to-rule-them-all @ `046b8f2` | CC BY 4.0 |
 | `headroom` | chopratejas/headroom @ `12864fc` | Apache 2.0 |
+| `cinetic`, `cinetic-studio` (films motion design, Remotion) | Leonxlnx/cinetic @ `3f7836b` | MIT |
+| `replica-*` (11, cloner et rebrander une application) | Jakeschincariol/replica-skill @ `77c9436` | MIT |
+| `free-llm-apis` (annuaire d'API LLM gratuites, **skill seul** + avertissement RGPD ajouté en tête) | nejib1/Free-LLM @ `90af564` | MIT |
 
 **Lanceurs** (le dépôt d'origine est récupéré à la demande, à un commit relu,
 dans `.claude/vendor-cache/`, ignoré par Git, via `scripts/lanceur_depot.py`) :
@@ -97,6 +100,10 @@ dans `.claude/vendor-cache/`, ignoré par Git, via `scripts/lanceur_depot.py`) :
 | irinabuht12-oss/google-ads-meta-ads-mcp | Vitrine commerciale sans code local : les comptes publicitaires passeraient par le service tiers Ryze. Remplacé par le MCP officiel Google |
 | feimacode/open-design-agent-kit | 863 skills + service hébergé avec authentification (auth.feimacode.com) : aurait saturé la liste de skills |
 | higgsfield-ai/higgsfield | Framework d'entraînement GPU, pas l'outil vidéo : remplacé par `higgsfield-ai/skills` (officiel) |
+| guillaumemeyer/watermarks-remover @ `8320bad` (examiné 2026-12-21) | Supprime les marques de provenance des contenus IA (C2PA, SynthID, Unicode invisible) et contient un module d'attaque contre les tatouages SynthID ; + un hook `PostToolUse` sur chaque écriture. **Contournement de transparence : IA Act art. 50** (marquage des contenus générés) ; contraire au positionnement d'Aurélien (conseil IA Act) et à Qualiopi. Non installé |
+| TalhaBruh/Comment-hunter-Reddit-Marketing-tool @ `d55516a` | Application Python autonome (pas un skill) ; exige mot de passe Reddit + clés API, **aucune licence** (tous droits réservés), collecte de données personnelles de tiers + envoi à OpenAI. **RGPD** art. 5, 6, 14, chap. V ; CGU Reddit. Non installé |
+| Oldcircle/geo-sleuth @ `4f62919` | Géolocalisation de photos (OSINT) : envoie les images à **Baidu et Yandex** (hors UE), risque de localiser des personnes. **RGPD** art. 5, 6, 9, chap. V. Pas d'usage métier identifié chez YEBA. Non installé ; à installer seulement sur demande d'Aurélien avec finalité écrite, en excluant toute photo de personne identifiable (clients, stagiaires) |
+| Free-LLM Router (`nejib1/Free-LLM`, `router/` + `curl … \| sh`) | Installeur par pipe shell vers un service tiers ; fait transiter les prompts vers 80+ fournisseurs, souvent hors UE. Seul le skill de référence est installé |
 
 **claude-mem sur le PC** : `npx claude-mem install --provider host` (mode
 local, sans compte ni service hébergé), puis passer
