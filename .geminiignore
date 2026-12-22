@@ -1,0 +1,12 @@
+# Jamais envoyé à Gemini (service US) : secrets et productions contenant des données réelles
+.env
+.env.*
+*.env
+livrables-prives/
+founder/
+instagram/
+linkedin/
+.arena/
+*.pdf
+*.pptx
+*.docx
