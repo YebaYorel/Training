@@ -114,3 +114,22 @@ local, sans compte ni service hébergé), puis passer
 
 Ne jamais tirer la dernière version à l'aveugle : relire le diff amont, puis
 recopier le dossier (ou changer le commit du lanceur) et mettre à jour ce fichier.
+
+## Gemini CLI (ajouté le 2026-12-22)
+
+| Élément | Détail |
+|---|---|
+| Source | google-gemini/gemini-cli, Apache-2.0, npm `@google/gemini-cli@0.74.1` (figé) |
+| Appel | `python scripts/gemini.py -p "…"` ou skill `gemini-cli` |
+| Accès | Clé API Gemini **payante** ou Code Assist Standard/Enterprise (les autres comptes sont passés à Antigravity CLI) |
+| Garde-fous | Lecture seule, « yolo » refusé, statistiques désactivées, `.geminiignore`, `.env` du projet ignoré |
+| RGPD | Transfert hors UE : aucune donnée personnelle |
+
+## Gemini API CLI, voie gratuite (ajouté le 2026-12-22)
+
+| Élément | Détail |
+|---|---|
+| Source | google-gemini/gemini-api-cli, Apache-2.0, `v0.8.0` (figé, compilé par `go install`) |
+| Appel | `python scripts/gemini_api.py generate "…"` ou skill `gemini-api` |
+| Coût | 0 € avec une clé sur un projet sans facturation (modèles et quotas gratuits seulement) |
+| RGPD | Transfert hors UE : aucune donnée personnelle |
