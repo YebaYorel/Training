@@ -1,6 +1,6 @@
 ---
 name: gemini-cli
-description: Interroge Gemini CLI (Google) depuis Claude Code pour un second avis, une relecture croisée ou l'analyse d'un gros volume de code. À utiliser quand Aurélien demande Gemini, un second avis d'un autre modèle, ou « gemini-cli ».
+description: Gemini CLI (Google, clé payante ou entreprise uniquement). À utiliser seulement si Aurélien cite « gemini-cli » ; pour tout autre appel à Gemini, préférer gemini-api (gratuit).
 ---
 
 # Gemini CLI
