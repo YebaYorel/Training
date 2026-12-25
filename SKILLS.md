@@ -65,6 +65,12 @@ les descriptions : un skill peut alors devoir être appelé **par son nom**.
 | `caveman`, `ultracave` | JuliusBrussee/caveman @ `c310c9d` | Apache 2.0 |
 | `task-observer` | rebelytics/one-skill-to-rule-them-all @ `046b8f2` | CC BY 4.0 |
 | `headroom` | chopratejas/headroom @ `12864fc` | Apache 2.0 |
+| `ecc-*` (14 : brand-voice, brand-discovery, market-research, marketing-campaign, content-engine, article-writing, product-lens, seo, automation-audit-ops, design-system, make-interfaces-feel-better, frontend-a11y, remotion-video-creation, knowledge-ops) | affaan-m/ECC @ `88e768f` | MIT |
+
+**ECC (affaan-m/ECC)** : installation **partielle et volontaire**. Le plugin complet n'est pas
+activé : une trentaine de hooks (dont sur chaque commande et chaque fin de réponse) et 329 skills
+en plus des ~465 déjà chargés. Écartés aussi : `lead-intelligence` (collecte de profils, RGPD),
+`short-video-distribution` et `video-editing` (services tiers hors périmètre).
 
 **Lanceurs** (le dépôt d'origine est récupéré à la demande, à un commit relu,
 dans `.claude/vendor-cache/`, ignoré par Git, via `scripts/lanceur_depot.py`) :
