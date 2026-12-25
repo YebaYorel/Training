@@ -72,6 +72,14 @@ activé : une trentaine de hooks (dont sur chaque commande et chaque fin de rép
 en plus des ~465 déjà chargés. Écartés aussi : `lead-intelligence` (collecte de profils, RGPD),
 `short-video-distribution` et `video-editing` (services tiers hors périmètre).
 
+**Ajouts du 2026-12-25**
+- ECC, 5 skills de plus (customer-billing-ops, finance-billing-ops, email-ops, council, dashboard-builder) et
+  2 agents (`ecc-marketing-agent`, `ecc-seo-specialist`), même commit `88e768f`, MIT.
+- `ecc-catalogue` : les 329 skills, 72 agents et 99 commandes d'ECC, récupérés à la demande (`index.md`).
+- `sellbird` : ethanplusai/sellbird @ `b9787e4` (AGPL-3.0), application à installer sur le PC
+  (`scripts/installer_sellbird_pc.py`, profil YEBA dans `examples/sellbird/`). Tests amont : 4 021 réussis.
+- `yeba-direction` : point de direction hebdomadaire (créé pour YEBA).
+
 **Lanceurs** (le dépôt d'origine est récupéré à la demande, à un commit relu,
 dans `.claude/vendor-cache/`, ignoré par Git, via `scripts/lanceur_depot.py`) :
 
